@@ -132,6 +132,20 @@ if (settingsBtn) {
   settingsBtn.addEventListener('click', openSettings);
 }
 
+function selectSettingsTab(panelId) {
+  document.querySelectorAll('.settings-tab').forEach(tab => {
+    const on = tab.dataset.settingsTab === panelId;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on);
+  });
+  document.querySelectorAll('.settings-tab-panel').forEach(panel => {
+    panel.classList.toggle('active', panel.id === panelId);
+  });
+}
+document.querySelectorAll('.settings-tab').forEach(tab => {
+  tab.addEventListener('click', () => selectSettingsTab(tab.dataset.settingsTab));
+});
+
 console.log('✅ Button listeners attached');
 
 // Settings Modal Event Listeners
@@ -303,6 +317,7 @@ if (youtubeWebview && youtubeWebview.addEventListener) {
         const { reqId, msg } = JSON.parse(e.message.slice(11));
         if (msg && msg.type === 'openOptions') {
           openSettings();
+          selectSettingsTab('settings-youtube'); // filter's "options" link means the API key
           if (youtubeWebview.executeJavaScript) {
             youtubeWebview.executeJavaScript(`if (window.__lytReply) window.__lytReply(${reqId}, { ok: true });`).catch(() => {});
           }

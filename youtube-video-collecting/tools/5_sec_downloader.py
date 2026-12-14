@@ -1182,6 +1182,7 @@ def _process_clips(
         row_started = time.perf_counter()
         row_output = Path(output_base_dir) / str(output_row_num)
         row_output.mkdir(parents=True, exist_ok=True)
+        row_used_network = False
 
         for url_index, (url, timestamps) in enumerate(pairs, start=1):
             log_callback(f"  URL: {url} with {len(timestamps)} timestamp(s)\n")
@@ -1245,6 +1246,10 @@ def _process_clips(
                         summary.succeeded += 1
                     else:
                         summary.add_failure(outcome.status, url, timestamp)
+                    # A verified clip from an earlier run made no request, so it needs no pause.
+                    if outcome.ok and outcome.record.get('reused'):
+                        continue
+                    row_used_network = True
 
                     if clips_done < total_clips:
                         clip_delay = random.uniform(clip_sleep_min, clip_sleep_max)
@@ -1268,7 +1273,7 @@ def _process_clips(
         log_callback(f"Row {output_row_num}: completed in {elapsed:.2f}s\n")
         if summary.canceled:
             break
-        if output_row_num < len(non_empty_rows):
+        if row_used_network and output_row_num < len(non_empty_rows):
             row_delay = random.uniform(row_sleep_min, row_sleep_max)
             log_callback(f"         Pausing before next row for {row_delay:.2f}s\n\n")
             if not interruptible_sleep(

@@ -143,17 +143,25 @@ function buildDownloadErrorSummary(state) {
   };
 }
 
-function mergeErrorsForCsv(errors) {
-  const byUrl = new Map();
-  for (const entry of errors) {
-    if (!byUrl.has(entry.url)) byUrl.set(entry.url, new Set());
-    const timestamps = byUrl.get(entry.url);
-    for (const timestamp of entry.timestamps) timestamps.add(timestamp);
-  }
-  return Array.from(byUrl, ([url, timestamps]) => ({
-    url,
-    timestamps: Array.from(timestamps).sort((left, right) => left - right),
-  }));
+function formatTimestamp(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(Math.floor(seconds % 60)).padStart(2, '0');
+  return hours > 0 ? `${hours}.${String(minutes).padStart(2, '0')}.${rest}` : `${minutes}.${rest}`;
+}
+
+function failedClipRecords(state) {
+  return [...state.clipResults.values()].filter((record) => !['OK', 'CANCELED'].includes(record.status));
+}
+
+// One row per failed clip, named as in the output folder. The downloader reads cells in
+// url,timestamps pairs and ignores the odd third cell, so the file still runs as input.
+function formatFailedClipsCsv(records) {
+  return records.map((record) => [
+    `"${record.url.replaceAll('"', '""')}"`,
+    formatTimestamp(record.timestamp),
+    `${record.row}.${record.pair}.${record.clip} - ${record.status}`,
+  ].join(',')).join('\n') + '\n';
 }
 
 function validateDownloadCompletion(state, code, expectedPolicy) {
@@ -201,6 +209,7 @@ module.exports = {
   consumeDownloaderStdout,
   createDownloadParseState,
   mergeDownloadError,
-  mergeErrorsForCsv,
+  failedClipRecords,
+  formatFailedClipsCsv,
   parseDownloaderLine,
 };

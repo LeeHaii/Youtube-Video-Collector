@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Redesign preview — Rhymx's Youtube Ultimate Tool</title>
+<style>
+/* ---------- Tokens ---------- */
+:root, [data-theme="dark"] {
+  --bg: #0b0f14; --surface: #121821; --surface-2: #18202b; --surface-3: #1f2935;
+  --border: #253041; --text: #e6edf3; --muted: #8b98a9;
+  --primary: #2dd4bf; --on-primary: #04201c; --primary-soft: rgba(45,212,191,.12);
+  --accent: #fb923c; --accent-soft: rgba(251,146,60,.14);
+  --danger: #f87171; --danger-soft: rgba(248,113,113,.12);
+  --success: #4ade80; --warning: #fbbf24; --warning-soft: rgba(251,191,36,.12);
+  --log-bg: #0a0d12; --focus: #2dd4bf; color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f6f8fa; --surface: #ffffff; --surface-2: #f0f3f6; --surface-3: #e7ebef;
+  --border: #d8dee4; --text: #1f2328; --muted: #57606a;
+  --primary: #0f766e; --on-primary: #ffffff; --primary-soft: rgba(15,118,110,.10);
+  --accent: #c2410c; --accent-soft: rgba(194,65,12,.10);
+  --danger: #b91c1c; --danger-soft: rgba(185,28,28,.08);
+  --success: #15803d; --warning: #a16207; --warning-soft: rgba(161,98,7,.10);
+  --log-bg: #f6f8fa; --focus: #0f766e; color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font: 14px/1.5 Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  background: var(--bg); color: var(--text); overflow: hidden;
+}
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Shell ---------- */
+.shell { display: grid; grid-template-columns: 224px 1fr; grid-template-rows: 1fr 28px; height: 100vh; }
+.sidebar { grid-row: 1 / 2; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 14px 10px; gap: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; }
+.brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-weight: 700; }
+.brand b { font-size: 13px; display: block; line-height: 1.2; }
+.brand small { color: var(--muted); font-size: 11px; }
+.nav-group { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 12px 10px 4px; }
+.nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; cursor: pointer; text-align: left; color: var(--muted); transition: background .15s, color .15s; }
+.nav-item:hover { background: var(--surface-2); color: var(--text); }
+.nav-item[aria-current="page"] { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.nav-item .tag { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 99px; background: var(--surface-3); color: var(--muted); font-weight: 500; }
+.nav-item .count { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sidebar .spacer { flex: 1; }
+.main { grid-row: 1 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.statusbar { grid-column: 1 / 3; display: flex; align-items: center; gap: 18px; padding: 0 12px; font-size: 12px; color: var(--muted); background: var(--surface); border-top: 1px solid var(--border); }
+.statusbar span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+.dot.warn { background: var(--warning); }
+.statusbar .right { margin-left: auto; }
+
+/* ---------- Page chrome ---------- */
+.page { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.page.active { display: flex; }
+.page-head { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+.page-head h1 { font-size: 18px; font-weight: 650; }
+.page-head p { color: var(--muted); font-size: 13px; }
+.page-head .actions { margin-left: auto; display: flex; gap: 8px; }
+.page-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; }
+
+/* ---------- Controls ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; font-weight: 550; font-size: 13px; transition: background .15s, border-color .15s, opacity .15s; white-space: nowrap; }
+.btn:hover { background: var(--surface-3); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); background: var(--danger-soft); }
+.btn.ghost { background: none; border-color: transparent; }
+.btn.ghost:hover { background: var(--surface-2); }
+.btn.lg { min-height: 44px; font-size: 14px; }
+.btn.block { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.icon-btn { width: 36px; padding: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field + .field { margin-top: 14px; }
+.label { font-size: 12px; font-weight: 600; color: var(--text); }
+.hint { font-size: 12px; color: var(--muted); }
+.input, select.input, textarea.input { width: 100%; min-height: 36px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); transition: border-color .15s; }
+.input:hover { border-color: var(--muted); }
+.input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.input[readonly] { color: var(--muted); }
+.mono { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 13px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row > .input { flex: 1; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.card-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; margin-bottom: 12px; }
+.card-title .actions { margin-left: auto; display: flex; gap: 4px; }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 6px 0; }
+.check input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--primary); }
+.check input.switch { width: 34px; height: 20px; margin-top: 1px; }
+.switch { position: relative; width: 34px; height: 20px; flex: none; appearance: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: 99px; cursor: pointer; transition: background .15s; margin-top: 1px; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.switch:checked { background: var(--primary); border-color: var(--primary); }
+.switch:checked::after { transform: translateX(14px); background: var(--on-primary); }
+details.adv > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); padding: 6px 0; }
+details.adv > summary::-webkit-details-marker { display: none; }
+details.adv[open] > summary svg { transform: rotate(180deg); }
+details.adv > summary svg { transition: transform .15s; }
+kbd { font: 600 11px/1 "Cascadia Mono", Consolas, monospace; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border); border-bottom-width: 2px; background: var(--surface-2); }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-3); color: var(--muted); }
+.badge.ok { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+.badge.err { background: var(--danger-soft); color: var(--danger); }
+.badge.warn { background: var(--warning-soft); color: var(--warning); }
+
+/* Log */
+.log { background: var(--log-bg); border: 1px solid var(--border); border-radius: 10px; font: 12px/1.6 "Cascadia Mono", Consolas, monospace; padding: 10px 12px; overflow: auto; min-height: 140px; }
+.log div { white-space: pre-wrap; }
+.log .t { color: var(--muted); margin-right: 8px; }
+.log .ok { color: var(--success); } .log .err { color: var(--danger); } .log .warn { color: var(--warning); }
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+.seg button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; color: var(--muted); min-height: 26px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+
+/* ---------- Collector ---------- */
+.collector { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: 1fr auto; }
+.browser { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+.browser-bar { display: flex; gap: 4px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.browser-bar .input { flex: 1; min-height: 32px; border-radius: 99px; padding-left: 14px; }
+.browser-bar .btn { min-height: 32px; }
+.browser-bar .icon-btn { width: 32px; }
+.webview { flex: 1; min-height: 0; background: #000; display: grid; place-items: center; position: relative; }
+.fake-player { width: min(86%, 900px); aspect-ratio: 16/9; border-radius: 10px; background: linear-gradient(135deg,#1d2b3a,#0d1117 60%,#2a1a12); display: grid; place-items: center; position: relative; color: #fff; }
+.fake-player .play { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; }
+.fake-player .play svg { width: 28px; height: 28px; fill: #fff; stroke: none; }
+.scrub { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 4px; background: rgba(255,255,255,.25); border-radius: 2px; }
+.scrub .fill { position: absolute; inset: 0 62% 0 0; background: #ff3b3b; border-radius: 2px; }
+.scrub .tick { position: absolute; top: -4px; width: 3px; height: 12px; background: var(--accent); border-radius: 2px; }
+.webview .caption { position: absolute; top: 10px; left: 12px; font-size: 11px; color: #8b98a9; }
+
+.inspector { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+.inspector section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.inspector h3 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.inspector h3 .actions { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.vid { display: flex; gap: 10px; align-items: center; }
+.thumb { width: 72px; aspect-ratio: 16/9; border-radius: 6px; background: linear-gradient(135deg,#334155,#0f172a); flex: none; }
+.vid b { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vid .mono { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.markers { flex: 1; min-height: 0; overflow: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font: 600 12px/1.4 "Cascadia Mono", Consolas, monospace; }
+.chip button { border: 0; background: none; color: inherit; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; opacity: .7; }
+.chip button:hover { opacity: 1; background: var(--accent-soft); }
+.chip button svg { width: 12px; height: 12px; }
+.empty { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; padding: 10px; border: 1px dashed var(--border); border-radius: 8px; }
+.flow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.flow .primary { grid-column: 1 / 3; }
+.flow > .btn:last-child { grid-column: 1 / 3; }
+.rowsum { display: flex; flex-direction: column; gap: 6px; }
+.rowsum .line { display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); }
+.rowsum .line .n { color: var(--muted); width: 18px; }
+.rowsum .line .mono { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+
+.drawer { grid-column: 1 / 3; border-top: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; height: 240px; }
+.drawer-head { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+.drawer-head h2 { font-size: 13px; font-weight: 650; }
+.drawer-head .actions { margin-left: auto; display: flex; gap: 6px; }
+.drawer-head .btn { min-height: 30px; }
+.table-wrap { flex: 1; overflow: auto; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
+th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 600; color: var(--muted); padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:hover td { background: var(--surface-2); }
+tr.editing td { background: var(--primary-soft); }
+td.num { width: 52px; color: var(--muted); font-variant-numeric: tabular-nums; }
+td.num button { border: 0; background: none; color: inherit; cursor: pointer; font-weight: 600; padding: 4px 6px; border-radius: 6px; }
+td.num button:hover { background: var(--surface-3); color: var(--text); }
+.cellvid { display: flex; gap: 8px; align-items: center; max-width: 240px; }
+.cellvid .thumb { width: 48px; }
+.cellvid span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td .mono { font-size: 12px; color: var(--muted); }
+
+/* ---------- Tool layouts ---------- */
+.split { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 16px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.stat { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+.stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--muted); }
+.stat.err b { color: var(--danger); }
+.stat.ok b { color: var(--success); }
+.progress { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin-bottom: 6px; }
+.progress div { height: 100%; width: 64%; background: var(--primary); }
+.callout { display: flex; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); background: var(--danger-soft); }
+.callout.warn { border-color: color-mix(in srgb, var(--warning) 35%, transparent); background: var(--warning-soft); }
+.callout svg { color: var(--danger); margin-top: 2px; }
+.callout.warn svg { color: var(--warning); }
+.callout b { display: block; font-size: 13px; }
+.callout p { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+.callout .row { flex-wrap: wrap; }
+
+.trim { display: grid; grid-template-columns: 1fr 360px; flex: 1; min-height: 0; }
+.trim .side { background: var(--surface); border-left: 1px solid var(--border); overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.range { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; }
+.duration { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+
+.projects { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.projects-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.projects-head .actions { margin-left: auto; display: flex; gap: 4px; }
+.projects-head .btn { min-height: 28px; padding: 0 8px; font-size: 12px; }
+.proj { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: pointer; min-height: 40px; }
+.proj:last-child { border-bottom: 0; }
+.proj:hover { background: var(--surface-2); }
+.proj input { accent-color: var(--primary); width: 16px; height: 16px; }
+.proj .meta { margin-left: auto; font-size: 11px; color: var(--muted); }
+.projects-list { max-height: 360px; overflow: auto; }
+
+.delays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.delays .input { min-height: 32px; }
+
+/* ---------- Dialog ---------- */
+dialog { margin: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); width: min(640px, 92vw); max-height: 86vh; padding: 0; }
+dialog::backdrop { background: rgba(0,0,0,.55); }
+.dlg { display: grid; grid-template-columns: 170px 1fr; min-height: 460px; }
+.dlg nav { border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 14px 0 0 14px; }
+.dlg nav .nav-item { min-height: 32px; font-size: 13px; }
+.dlg .body { padding: 18px 20px; overflow: auto; max-height: 70vh; }
+.dlg h2 { font-size: 15px; margin-bottom: 14px; display: flex; align-items: center; }
+.dlg h2 .btn { margin-left: auto; }
+.dlg .sec { padding: 14px 0; border-top: 1px solid var(--border); }
+.dlg .sec:first-of-type { border-top: 0; padding-top: 0; }
+.dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+
+/* ---------- Preview-only toolbar ---------- */
+.preview-note { position: fixed; left: 10px; bottom: 84px; width: 204px; flex-wrap: wrap; z-index: 5; display: flex; gap: 8px; align-items: center; background: var(--surface-3); border: 1px solid var(--border); border-radius: 10px; padding: 6px 6px 6px 12px; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 1100px) {
+  .shell { grid-template-columns: 64px 1fr; }
+  .sidebar .nav-item span, .sidebar .nav-group, .brand div, .nav-item .tag, .nav-item .count { display: none; }
+  .collector { grid-template-columns: 1fr 300px; }
+  .split { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<!-- Icon sprite (Lucide-style paths) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-collect" viewBox="0 0 24 24"><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/><path d="m16 12 5 3-5 3v-6Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-7.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/><path d="M19 3v4"/><path d="M21 5h-4"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+</svg>
+
+<div class="shell">
+  <!-- ===== Sidebar: grouped by workflow instead of 6 equal tabs ===== -->
+  <nav class="sidebar" aria-label="Tools">
+    <div class="brand"><div class="brand-mark">R</div><div><b>Youtube Ultimate Tool</b><small>Rhymx · v1.0.2</small></div></div>
+
+    <div class="nav-group">YouTube</div>
+    <button class="nav-item" data-page="collector" aria-current="page"><svg class="i"><use href="#i-collect"/></svg><span>Collector</span><span class="count">24</span></button>
+    <button class="nav-item" data-page="downloader"><svg class="i"><use href="#i-download"/></svg><span>5-Sec Downloader</span></button>
+    <button class="nav-item" data-page="trimmer"><svg class="i"><use href="#i-scissors"/></svg><span>Trimmer</span></button>
+
+    <div class="nav-group">CapCut</div>
+    <button class="nav-item" data-page="shuffle"><svg class="i"><use href="#i-shuffle"/></svg><span>Shuffle Clips</span></button>
+    <button class="nav-item" data-page="effects"><svg class="i"><use href="#i-sparkles"/></svg><span>Effects &amp; Titles</span></button>
+    <button class="nav-item" data-page="render"><svg class="i"><use href="#i-film"/></svg><span>Auto Render</span><span class="tag">Legacy</span></button>
+
+    <div class="spacer"></div>
+    <button class="nav-item" id="open-settings"><svg class="i"><use href="#i-settings"/></svg><span>Settings</span></button>
+  </nav>
+
+  <main class="main">
+    <!-- ===================== COLLECTOR ===================== -->
+    <section class="page active" id="collector" aria-label="Collector">
+      <div class="collector">
+        <div class="browser">
+          <div class="browser-bar">
+            <button class="btn ghost icon-btn" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+            <button class="btn ghost icon-btn" aria-label="Forward"><svg class="i"><use href="#i-fwd"/></svg></button>
+            <button class="btn ghost icon-btn" aria-label="Reload"><svg class="i"><use href="#i-refresh"/></svg></button>
+            <input class="input mono" readonly value="youtube.com/watch?v=dQw4w9WgXcQ" aria-label="Current address" />
+            <button class="btn ghost" title="uBlock Origin controls"><svg class="i"><use href="#i-shield"/></svg>uBlock</button>
+          </div>
+          <div class="webview">
+            <span class="caption">&lt;webview&gt; — YouTube renders here</span>
+            <div class="fake-player">
+              <div class="play"><svg class="i"><use href="#i-play"/></svg></div>
+              <div class="scrub" id="scrub"><div class="fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="inspector" aria-label="Current row">
+          <section>
+            <h3>Current video</h3>
+            <div class="vid"><div class="thumb"></div><div style="min-width:0"><b>Never Gonna Give You Up (Official Video)</b><span class="mono">youtube.com/watch?v=dQw4w9WgXcQ</span></div></div>
+          </section>
+
+          <section class="markers">
+            <h3>Markers <span class="badge" id="mk-count">3</span>
+              <span class="actions"><button class="btn ghost icon-btn" style="min-height:28px;width:28px" aria-label="Undo last marker" id="undo"><svg class="i"><use href="#i-undo"/></svg></button></span></h3>
+            <div class="chips" id="chips"></div>
+            <p class="hint" style="margin-top:10px">Press <kbd>,</kbd> while the video plays to drop a marker. <span id="offset-hint">Offset −5s is on.</span></p>
+          </section>
+
+          <section>
+            <h3>Row 25 <span class="badge">2 videos · 7 timestamps</span>
+              <span class="actions"><button class="btn ghost icon-btn" style="min-height:28px;width:28px" aria-label="Clear current row"><svg class="i"><use href="#i-trash"/></svg></button></span></h3>
+            <div class="rowsum">
+              <div class="line"><span class="n">1</span><span class="mono">watch?v=9bZkp7q19f0</span><span class="badge">4</span></div>
+              <div class="line"><span class="n">2</span><span class="mono">watch?v=kJQP7kiw5Fk</span><span class="badge">3</span></div>
+            </div>
+          </section>
+
+          <section>
+            <div class="flow">
+              <button class="btn primary lg" title="Shortcut: Enter"><svg class="i"><use href="#i-plus"/></svg>Add video to row</button>
+              <button class="btn" title="Finish row 25 and start row 26"><svg class="i"><use href="#i-next"/></svg>Next row</button>
+            </div>
+          </section>
+        </aside>
+
+        <div class="drawer">
+          <div class="drawer-head">
+            <h2>Collected rows</h2>
+            <span class="badge">24 rows</span><span class="badge">186 markers</span>
+            <span class="badge ok"><svg class="i" style="width:12px;height:12px"><use href="#i-check"/></svg>Saved 12s ago</span>
+            <div class="actions">
+              <button class="btn ghost"><svg class="i"><use href="#i-folder"/></svg>Open file…</button>
+              <button class="btn"><svg class="i"><use href="#i-upload"/></svg>Export CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Row</th><th>Video 1</th><th>Timestamps 1</th><th>Video 2</th><th>Timestamps 2</th><th>Video 3</th><th>Timestamps 3</th><th style="text-align:right">TS</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== DOWNLOADER ===================== -->
+    <section class="page" id="downloader" aria-label="5-Sec Downloader">
+      <header class="page-head">
+        <div><h1>5-Sec Downloader</h1><p>Download every marked clip from a collector CSV.</p></div>
+        <div class="actions">
+          <button class="btn"><svg class="i"><use href="#i-ext"/></svg>Open output</button>
+          <button class="btn danger"><svg class="i"><use href="#i-stop"/></svg>Stop</button>
+        </div>
+      </header>
+      <div class="page-body">
+        <div class="split">
+          <div class="stack">
+            <div class="card">
+              <div class="card-title">Source &amp; destination</div>
+              <div class="field"><label class="label" for="d-csv">Input CSV</label>
+                <div class="row"><input id="d-csv" class="input mono" readonly value="D:\Clips\batch-12.csv" /><button class="btn">Browse</button></div></div>
+              <div class="field"><label class="label" for="d-out">Output folder</label>
+                <div class="row"><input id="d-out" class="input mono" readonly value="D:\Clips\out" /><button class="btn">Browse</button></div></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Quality</div>
+              <div class="grid2">
+                <div class="field"><label class="label" for="d-min">Minimum</label>
+                  <select id="d-min" class="input"><option>720p</option><option selected>1080p</option><option>1440p</option></select></div>
+                <div class="field" style="margin-top:0"><label class="label" for="d-max">Maximum</label>
+                  <select id="d-max" class="input"><option>Best available</option><option selected>1080p (Full HD)</option><option>1440p (2K)</option><option>2160p (4K)</option></select></div>
+              </div>
+              <p class="hint" style="margin-top:8px">Clips below the minimum fail instead of saving low quality. Portrait 1080×1920 counts as 1080p.</p>
+              <label class="check" style="margin-top:8px"><input type="checkbox" /><span>Replace existing clips<br><span class="hint">Only after the new download passes validation.</span></span></label>
+              <details class="adv"><summary><svg class="i"><use href="#i-chev"/></svg>Output format details</summary>
+                <p class="hint">MP4, 8-bit H.264 SDR, source frame rate kept. Some Windows players can't play 4K60.</p></details>
+            </div>
+            <div class="card">
+              <details class="adv"><summary><svg class="i"><use href="#i-chev"/></svg>Pacing — avoid rate limits <span class="badge" style="margin-left:auto">1–2s · 10–15s</span></summary>
+                <div class="grid2" style="margin-top:8px">
+                  <div class="field"><span class="label">Between clips (s)</span><div class="row"><input class="input" type="number" value="1" aria-label="Clip min" /><span class="hint">to</span><input class="input" type="number" value="2" aria-label="Clip max" /></div></div>
+                  <div class="field" style="margin-top:0"><span class="label">Between rows (s)</span><div class="row"><input class="input" type="number" value="10" aria-label="Row min" /><span class="hint">to</span><input class="input" type="number" value="15" aria-label="Row max" /></div></div>
+                </div>
+              </details>
+            </div>
+            <button class="btn primary lg block"><svg class="i"><use href="#i-play"/></svg>Start download</button>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-title">Run <span class="badge warn">Running · row 16 of 24</span></div>
+              <div class="progress"><div></div></div>
+              <p class="hint" style="margin-bottom:12px">119 of 186 clips · about 6 min left</p>
+              <div class="stats">
+                <div class="stat ok"><b>112</b><span>Downloaded</span></div>
+                <div class="stat"><b>4</b><span>Skipped (exists)</span></div>
+                <div class="stat err"><b>3</b><span>Failed</span></div>
+                <div class="stat"><b>67</b><span>Remaining</span></div>
+              </div>
+              <div class="callout">
+                <svg class="i"><use href="#i-alert"/></svg>
+                <div><b>3 clips failed</b><p>2 rate limited, 1 age-restricted. Retry when the run finishes, or export them to a new CSV.</p>
+                  <div class="row"><button class="btn primary"><svg class="i"><use href="#i-refresh"/></svg>Retry failed</button><button class="btn">Export failed clips</button><button class="btn">Export age-restricted</button></div></div>
+              </div>
+            </div>
+            <div class="card" style="display:flex;flex-direction:column;min-height:320px">
+              <div class="card-title">Log <span class="actions"><span class="seg" role="group" aria-label="Log filter"><button aria-pressed="true">All</button><button aria-pressed="false">Errors</button></span></span></div>
+              <div class="log" style="flex:1">
+                <div><span class="t">14:02:11</span><span class="ok">✓</span> row 15 · clip 6 · 1080p · 5.0s</div>
+                <div><span class="t">14:02:13</span><span class="ok">✓</span> row 15 · clip 7 · 1080p · 5.0s</div>
+                <div><span class="t">14:02:14</span><span class="warn">!</span> row 15 · clip 8 · 1440p source capped to 1080p</div>
+                <div><span class="t">14:02:27</span>sleeping 12.4s before row 16…</div>
+                <div><span class="t">14:02:40</span><span class="err">✗</span> row 16 · clip 1 · HTTP 429 rate limited</div>
+                <div><span class="t">14:02:42</span><span class="ok">✓</span> row 16 · clip 2 · 1080p · 5.0s</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TRIMMER ===================== -->
+    <section class="page" id="trimmer" aria-label="Trimmer">
+      <div class="trim">
+        <div class="browser" style="border-right:0">
+          <div class="browser-bar">
+            <input class="input mono" placeholder="Paste a YouTube URL and press Enter" value="youtube.com/watch?v=kJQP7kiw5Fk" aria-label="YouTube URL" />
+            <button class="btn">Load</button>
+            <button class="btn ghost" title="uBlock Origin controls"><svg class="i"><use href="#i-shield"/></svg>uBlock</button>
+          </div>
+          <div class="webview"><span class="caption">&lt;webview&gt; — preview</span>
+            <div class="fake-player"><div class="play"><svg class="i"><use href="#i-play"/></svg></div>
+              <div class="scrub"><div class="fill" style="inset:0 55% 0 0"></div><div class="tick" style="left:31%;background:var(--primary);width:4px"></div><div class="tick" style="left:45%;background:var(--primary);width:4px"></div></div></div>
+          </div>
+        </div>
+        <div class="side">
+          <div><h1 style="font-size:18px">Trimmer</h1><p class="hint">Download one section of a video.</p></div>
+          <div class="card" style="padding:14px">
+            <div class="range">
+              <label class="label" for="t-start" style="grid-column:1/3">Start</label>
+              <input id="t-start" class="input mono" value="00:01:12.500" />
+              <button class="btn" title="Use the player's current time"><svg class="i"><use href="#i-target"/></svg>Now</button>
+              <label class="label" for="t-end" style="grid-column:1/3;margin-top:8px">End</label>
+              <input id="t-end" class="input mono" value="00:01:44.000" />
+              <button class="btn" title="Use the player's current time"><svg class="i"><use href="#i-target"/></svg>Now</button>
+            </div>
+            <div class="duration" style="margin-top:10px"><span>Length</span><b class="mono" style="color:var(--text)">31.5 s</b></div>
+          </div>
+          <div class="field"><label class="label" for="t-out">Save to</label>
+            <div class="row"><input id="t-out" class="input mono" readonly value="D:\Clips\trims" /><button class="btn">Browse</button></div></div>
+          <button class="btn primary lg block"><svg class="i"><use href="#i-download"/></svg>Download clip</button>
+          <div class="log" style="min-height:160px">
+            <div><span class="t">13:40:02</span>Fetching formats…</div>
+            <div><span class="t">13:40:05</span><span class="ok">✓</span> Saved trims\kJQP7kiw5Fk_72.5-104.mp4</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== SHUFFLE ===================== -->
+    <section class="page" id="shuffle" aria-label="Shuffle Clips">
+      <header class="page-head"><div><h1>Shuffle Clips</h1><p>Shuffle segments between marker pairs in CapCut projects.</p></div></header>
+      <div class="page-body">
+        <div class="split">
+          <div class="stack">
+            <div class="card">
+              <div class="card-title">Options</div>
+              <label class="check"><input type="checkbox" class="switch" /><span>Force CapCut cache refresh<br><span class="hint">Renames the project folder and updates metadata so CapCut reloads it.</span></span></label>
+            </div>
+            <button class="btn primary lg block"><svg class="i"><use href="#i-shuffle"/></svg>Shuffle 3 projects</button>
+            <div class="log" style="min-height:220px">
+              <div><span class="t">12:10:00</span>Ready. Pick projects on the right.</div>
+            </div>
+          </div>
+          <div class="card" data-projects></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== EFFECTS & TITLES ===================== -->
+    <section class="page" id="effects" aria-label="Effects and Titles">
+      <header class="page-head"><div><h1>Effects &amp; Titles</h1><p>Add effects and titles at each marker in CapCut projects.</p></div></header>
+      <div class="page-body">
+        <div class="split">
+          <div class="stack">
+            <div class="card">
+              <div class="card-title">What to add</div>
+              <label class="check"><input type="checkbox" class="switch" checked /><span>Effect at each marker</span></label>
+              <label class="check"><input type="checkbox" class="switch" checked id="title-toggle" /><span>Title at each marker</span></label>
+              <label class="check"><input type="checkbox" class="switch" checked /><span>Log marker times</span></label>
+            </div>
+            <div class="card" id="title-card">
+              <div class="card-title">Title text <span class="actions"><label class="check" style="padding:0;font-weight:500;font-size:12px"><input type="checkbox" />Skip intro marker</label></span></div>
+              <textarea class="input mono" rows="5" aria-label="Title source text">1. Lionel Messi
+2. Cristiano Ronaldo
+3. Neymar Jr</textarea>
+              <p class="hint" style="margin:10px 0 6px">Extracted — one title per marker</p>
+              <div class="chips"><span class="chip" style="padding-right:10px;background:var(--primary-soft);color:var(--primary)">Lionel Messi</span><span class="chip" style="padding-right:10px;background:var(--primary-soft);color:var(--primary)">Cristiano Ronaldo</span><span class="chip" style="padding-right:10px;background:var(--primary-soft);color:var(--primary)">Neymar Jr</span></div>
+            </div>
+            <button class="btn primary lg block"><svg class="i"><use href="#i-sparkles"/></svg>Process 3 projects</button>
+          </div>
+          <div class="card" data-projects></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== AUTO RENDER (legacy) ===================== -->
+    <section class="page" id="render" aria-label="Auto Render">
+      <header class="page-head"><div><h1>Auto Render</h1><p>Drives the CapCut window to export projects one by one.</p></div></header>
+      <div class="page-body">
+        <div class="callout warn" style="margin-bottom:16px"><svg class="i"><use href="#i-alert"/></svg><div><b>Legacy tool</b><p style="margin-bottom:0">This automates mouse and keyboard on the CapCut window and breaks when CapCut's layout changes. Don't use the PC while it runs.</p></div></div>
+        <div class="split">
+          <div class="stack">
+            <div class="card">
+              <details class="adv"><summary><svg class="i"><use href="#i-chev"/></svg>Step delays (seconds)</summary>
+                <div class="delays" style="margin-top:10px">
+                  <div class="field"><span class="hint">Open &amp; search</span><input class="input" type="number" value="1"></div>
+                  <div class="field" style="margin-top:0"><span class="hint">Find project</span><input class="input" type="number" value="2"></div>
+                  <div class="field" style="margin-top:0"><span class="hint">Open project</span><input class="input" type="number" value="1"></div>
+                  <div class="field"><span class="hint">Cancel link media</span><input class="input" type="number" value="1"></div>
+                  <div class="field"><span class="hint">Render (Ctrl+E)</span><input class="input" type="number" value="2"></div>
+                  <div class="field"><span class="hint">Click export</span><input class="input" type="number" value="1"></div>
+                  <div class="field"><span class="hint">Wait for share</span><input class="input" type="number" value="1200"></div>
+                  <div class="field"><span class="hint">Menu &amp; home</span><input class="input" type="number" value="1"></div>
+                  <div class="field"><span class="hint">Cancel search</span><input class="input" type="number" value="1"></div>
+                </div></details>
+            </div>
+            <button class="btn primary lg block"><svg class="i"><use href="#i-play"/></svg>Start rendering 3 projects</button>
+            <div class="log" style="min-height:180px"><div><span class="t">—</span>Idle</div></div>
+          </div>
+          <div class="card" data-projects></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span><span class="dot"></span>uBlock active</span>
+    <span><span class="dot warn"></span>API quota 8,420 / 10,000</span>
+    <span>Autosave every 1 min</span>
+    <span class="right">Made by TranDucThang · <a href="#" style="color:inherit">Facebook</a></span>
+  </footer>
+</div>
+
+<!-- ===================== SETTINGS ===================== -->
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="dlg">
+    <nav aria-label="Settings sections">
+      <button class="nav-item" aria-current="page"><svg class="i"><use href="#i-shield"/></svg>Ad blocking</button>
+      <button class="nav-item"><svg class="i"><use href="#i-search"/></svg>YouTube filter</button>
+      <button class="nav-item"><svg class="i"><use href="#i-collect"/></svg>Collector</button>
+      <button class="nav-item"><svg class="i"><use href="#i-sun"/></svg>Appearance</button>
+    </nav>
+    <div class="body">
+      <h2 id="settings-title">Settings <button class="btn ghost icon-btn" aria-label="Close settings" id="close-settings"><svg class="i"><use href="#i-x"/></svg></button></h2>
+      <div class="sec">
+        <div class="card-title" style="margin-bottom:6px">uBlock Origin <span class="badge ok">Installed · 1.62.0</span></div>
+        <p class="hint" style="margin-bottom:10px">Blocks YouTube ads in the collector and trimmer.</p>
+        <div class="row" style="flex-wrap:wrap"><button class="btn">uBlock settings</button><button class="btn danger">Reset storage…</button></div>
+        <p class="hint" style="margin-top:8px">Reset if filtering hangs. Restarts the app; whitelist and custom filters are kept.</p>
+      </div>
+      <div class="sec">
+        <div class="field"><label class="label" for="api">YouTube Data API v3 key</label>
+          <div class="row"><input id="api" class="input mono" type="password" value="AIzaSyXXXXXXXXXXXXXXXX" /><button class="btn icon-btn" aria-label="Show key"><svg class="i"><use href="#i-eye"/></svg></button><button class="btn">Test</button></div>
+          <span class="hint">Enables subscriber, upload date and resolution filters. <span style="color:var(--success)">Key works.</span></span></div>
+        <div class="row" style="margin-top:10px;justify-content:space-between"><span class="hint">Quota used today: 1,580 / 10,000</span><button class="btn ghost">Clear cache</button></div>
+      </div>
+      <div class="sec">
+        <div class="field"><label class="label" for="as">Autosave every</label>
+          <div class="row" style="max-width:200px"><input id="as" class="input" type="number" value="1" min="1" max="60" /><span class="hint">minutes</span></div></div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" class="switch" id="offset" checked /><span><b style="font-weight:600">Offset markers by −5 s</b><br><span class="hint">Pressing <kbd>,</kbd> at 8:40 saves 8:35, so you can mark after you see the moment.</span></span></label>
+      </div>
+      <div class="sec">
+        <div class="field"><span class="label">Theme</span>
+          <div class="seg" role="group" aria-label="Theme"><button aria-pressed="true" data-theme-set="dark">Dark</button><button aria-pressed="false" data-theme-set="light">Light</button></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-foot"><button class="btn" id="cancel-settings">Cancel</button><button class="btn primary">Save</button></div>
+</dialog>
+
+<div class="preview-note">Mockup only — no real actions
+  <button class="btn" id="theme-btn" style="min-height:30px"><svg class="i"><use href="#i-sun"/></svg>Toggle theme</button>
+</div>
+
+<script>
+// Mockup behaviour only: page switching, theme, settings dialog, fake markers.
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+$$('.sidebar .nav-item[data-page]').forEach(b => b.onclick = () => {
+  $$('.sidebar .nav-item').forEach(x => x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current', 'page');
+  $$('.page').forEach(p => p.classList.toggle('active', p.id === b.dataset.page));
+});
+const setTheme = t => { document.documentElement.dataset.theme = t; $$('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet === t)); };
+$('#theme-btn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+$$('[data-theme-set]').forEach(b => b.onclick = () => setTheme(b.dataset.themeSet));
+const dlg = $('#settings');
+$('#open-settings').onclick = () => dlg.showModal();
+$('#close-settings').onclick = $('#cancel-settings').onclick = () => dlg.close();
+$('#offset').onchange = e => $('#offset-hint').textContent = e.target.checked ? 'Offset −5s is on.' : '';
+
+// Markers
+let markers = [72, 131, 205];
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function drawMarkers() {
+  $('#chips').innerHTML = markers.length ? markers.map((m, i) => `<span class="chip">${fmt(m)}<button aria-label="Remove marker ${fmt(m)}" data-i="${i}"><svg class="i"><use href="#i-x"/></svg></button></span>`).join('')
+    : '<div class="empty"><kbd>,</kbd> No markers yet for this video</div>';
+  $('#mk-count').textContent = markers.length;
+  $$('#scrub .tick').forEach(t => t.remove());
+  markers.forEach(m => { const t = document.createElement('div'); t.className = 'tick'; t.style.left = (m / 330 * 100) + '%'; $('#scrub').append(t); });
+}
+$('#chips').onclick = e => { const b = e.target.closest('button'); if (b) { markers.splice(+b.dataset.i, 1); drawMarkers(); } };
+$('#undo').onclick = () => { markers.pop(); drawMarkers(); };
+document.addEventListener('keydown', e => {
+  if (e.key === ',' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && $('#collector').classList.contains('active')) {
+    markers.push(Math.min(329, (markers.at(-1) || 0) + 20 + Math.floor(Math.random() * 40))); drawMarkers();
+  }
+});
+drawMarkers();
+
+// Rows table
+const ids = ['9bZkp7q19f0', 'kJQP7kiw5Fk', 'JGwWNGJdvx8', 'RgKAFK5djSk', 'OPf0YbXqDm0', 'fRh_vgS2dFE'];
+$('#rows').innerHTML = Array.from({ length: 12 }, (_, r) => {
+  const cells = [0, 1, 2].map(c => r % 3 === 2 && c === 2 ? '<td></td><td></td>' :
+    `<td><div class="cellvid"><div class="thumb"></div><span class="mono">${ids[(r + c) % 6]}</span></div></td><td class="mono">0:${String(10 + c * 7).padStart(2, "0")}, 1:${30 + r}, 2:0${c}</td>`).join('');
+  return `<tr class="${r === 3 ? 'editing' : ''}"><td class="num"><button title="Load row ${r + 1} for editing">${r + 1}</button></td>${cells}<td style="text-align:right" class="mono">${7 + (r % 4)}</td></tr>`;
+}).join('');
+
+// Shared project picker (same component for Shuffle / Effects / Render)
+const projects = ['Top 10 Goals 2026', 'Funny Cats vol.3', 'Messi vs Ronaldo', 'Best Saves Ever', 'Street Food Asia', 'Drift Compilation', 'Top 10 Goals 2025', 'Night Rides'];
+$$('[data-projects]').forEach(card => {
+  card.innerHTML = `
+    <div class="card-title">Projects</div>
+    <div class="field"><label class="label">CapCut projects folder</label>
+      <div class="row"><input class="input mono" readonly value="C:\\Users\\THANG\\AppData\\Local\\CapCut\\User Data\\Projects\\com.lveditor.draft" /><button class="btn">Browse</button><button class="btn icon-btn" aria-label="Refresh list"><svg class="i"><use href="#i-refresh"/></svg></button></div></div>
+    <div class="row" style="margin:12px 0 10px;position:relative"><svg class="i" style="position:absolute;left:10px;color:var(--muted)"><use href="#i-search"/></svg><input class="input" style="padding-left:32px" placeholder="Filter projects" aria-label="Filter projects" /></div>
+    <div class="projects">
+      <div class="projects-head"><span>3 of ${projects.length} selected</span><span class="actions"><button class="btn ghost">Select all</button><button class="btn ghost">Clear</button></span></div>
+      <div class="projects-list">${projects.map((p, i) => `<label class="proj"><input type="checkbox" ${i < 3 ? 'checked' : ''} /><span>${p}</span><span class="meta">${['2 h ago', 'yesterday', '3 days ago'][i % 3]}</span></label>`).join('')}</div>
+    </div>`;
+});
+</script>
+</body>
+</html>

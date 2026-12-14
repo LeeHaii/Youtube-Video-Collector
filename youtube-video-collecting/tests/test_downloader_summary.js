@@ -5,7 +5,8 @@ const {
   buildDownloadErrorSummary,
   consumeDownloaderStdout,
   createDownloadParseState,
-  mergeErrorsForCsv,
+  failedClipRecords,
+  formatFailedClipsCsv,
 } = require('../src/downloader-summary');
 
 test('parses structured errors when process output arrives in arbitrary chunks', () => {
@@ -44,13 +45,15 @@ test('parses structured errors when process output arrives in arbitrary chunks',
   });
 });
 
-test('merges timestamps for the same URL across categories when exporting retry CSV', () => {
-  const merged = mergeErrorsForCsv([
-    { category: 'FORBIDDEN', url: 'https://example.test/video', timestamps: [10, 20] },
-    { category: 'FORMAT', url: 'https://example.test/video', timestamps: [20, 30] },
-  ]);
+test('exports one row per failed clip with its original name, still readable by the downloader', () => {
+  const state = createDownloadParseState();
+  const record = (clipId, row, pair, clip, timestamp, status) => 'CLIP_RESULT: ' + JSON.stringify({
+    schemaVersion: 2, clipId, row, pair, clip, timestamp, status, url: 'https://www.youtube.com/watch?v=a"b',
+  }) + '\n';
+  consumeDownloaderStdout(state, record('r:1:1:1', 1, 1, 1, 5, 'OK') + record('r:5:1:2', 5, 1, 2, 135, 'AGE_RESTRICTION')
+    + record('r:5:2:1', 5, 2, 1, 3725, 'FORBIDDEN'), true);
 
-  assert.deepEqual(merged, [
-    { url: 'https://example.test/video', timestamps: [10, 20, 30] },
-  ]);
+  assert.equal(formatFailedClipsCsv(failedClipRecords(state)),
+    '"https://www.youtube.com/watch?v=a""b",2.15,5.1.2 - AGE_RESTRICTION\n'
+    + '"https://www.youtube.com/watch?v=a""b",1.02.05,5.2.1 - FORBIDDEN\n');
 });

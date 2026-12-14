@@ -21,9 +21,37 @@ const startBtn = document.getElementById('downloader-start-btn');
 const stopBtn = document.getElementById('downloader-stop-btn');
 
 // Error Extraction Elements
-const errorExtractionContainer = document.getElementById('error-extraction-buttons');
 const extractRateLimitBtn = document.getElementById('extract-rate-limit-btn');
 const extractAgeRestrictionBtn = document.getElementById('extract-age-restriction-btn');
+const retryFailedBtn = document.getElementById('retry-failed-btn');
+let lastDownloadRequest = null;  // { csvPath, outputPath } of the last started run
+
+// Run card: counts come from per-clip results; the total from the downloader's
+// "Processing N non-empty rows / T clips" log line.
+const runStatusEl = document.getElementById('downloader-run-status');
+const runProgressEl = document.getElementById('downloader-progress');
+const runProgressBar = document.getElementById('downloader-progress-bar');
+const runProgressText = document.getElementById('downloader-progress-text');
+const failuresBox = document.getElementById('downloader-failures');
+let downloadRun = { total: null, ok: 0, skipped: 0, failed: 0 };
+
+function setRunStatus(label, tone = '') {
+  runStatusEl.textContent = label;
+  runStatusEl.className = `dl-badge ${tone}`.trim();
+}
+
+function renderDownloadRun() {
+  const { total, ok, skipped, failed } = downloadRun;
+  const done = ok + skipped + failed;
+  const percent = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  runProgressBar.style.width = `${percent}%`;
+  runProgressEl.ariaValueNow = String(percent);
+  runProgressText.textContent = total ? `${done} of ${total} clips` : (done ? `${done} clips` : 'Waiting for the downloader…');
+  document.getElementById('downloader-stat-ok').textContent = ok;
+  document.getElementById('downloader-stat-skipped').textContent = skipped;
+  document.getElementById('downloader-stat-failed').textContent = failed;
+  document.getElementById('downloader-stat-remaining').textContent = total ? Math.max(0, total - done) : '–';
+}
 
 // CapCut Shuffle Elements
 const capcutFolderInput = document.getElementById('capcut-folder-path');
@@ -55,9 +83,17 @@ window.electronAPI.onDownloadLog?.((message) => {
     downloaderLog.textContent += line;
     downloaderLog.scrollTop = downloaderLog.scrollHeight;
   }
+  const total = message.match(/non-empty rows \/ (\d+) clips/);
+  if (total) {
+    downloadRun.total = Number(total[1]);
+    renderDownloadRun();
+  }
 });
 
 window.electronAPI.onDownloadClipResult?.((record) => {
+  if (record.status === 'OK') downloadRun[record.reused ? 'skipped' : 'ok'] += 1;
+  else if (record.status !== 'CANCELED') downloadRun.failed += 1;
+  renderDownloadRun();
   const dimensions = record.outputDimensions;
   const detail = record.status === 'OK' && dimensions
     ? `${dimensions[0]}×${dimensions[1]} at ${record.encoding.fps} fps${record.reused ? ' (verified existing clip)' : ''}`
@@ -77,15 +113,20 @@ window.electronAPI.onDownloadComplete?.((completion) => {
     const timestamp = new Date().toLocaleTimeString();
     if (result.protocolFailure) {
       downloaderLog.textContent += `[${timestamp}] ❌ Download result could not be verified. Do not treat this run as complete; keep the output run report for diagnosis.\n`;
+      setRunStatus('Not verified', 'err');
     } else if (result.success) {
       downloaderLog.textContent += `[${timestamp}] ✅ Download completed: ${summary.succeeded} clip(s) met the requested quality.\n`;
+      setRunStatus('Completed', 'ok');
     } else if (result.partial) {
       downloaderLog.textContent += `[${timestamp}] ⚠️ ${summary.succeeded ?? 0} met quality; ${summary.qualityUnavailableCount ?? 0} quality unavailable; ${summary.failedCount ?? 'some'} total failed. Use “Extract Failed Clips” and keep its quality settings file.\n`;
+      setRunStatus('Finished with failures', 'err');
     } else if (result.canceled) {
       downloaderLog.textContent += `[${timestamp}] ⏹️ Download stopped by user.\n`;
+      setRunStatus('Stopped');
     } else {
       const exitDetail = Number.isInteger(result.code) ? ` (exit code ${result.code})` : '';
       downloaderLog.textContent += `[${timestamp}] ❌ Downloader failed${exitDetail}.\n`;
+      setRunStatus('Failed', 'err');
     }
     startBtn.disabled = false;
     stopBtn.disabled = true;
@@ -93,31 +134,49 @@ window.electronAPI.onDownloadComplete?.((completion) => {
   }
 });
 
+// Each button is enabled only when it has something to do; the tooltip says why or why not.
+function setRetryButton(button, label, enabled, tooltip) {
+  button.textContent = label;
+  button.disabled = !enabled;
+  button.title = tooltip;
+}
+
+function updateRetryButtons(summary = null) {
+  const failed = summary?.failedCount || 0;
+  const ageRestricted = summary?.ageRestrictionCount || 0;
+  // A stopped run (e.g. after a bot block) is resumable even when nothing failed yet.
+  const canRetry = Boolean(summary) && (failed > 0 || summary.canceled);
+  setRetryButton(retryFailedBtn, 'Retry Failed Clips', canRetry, canRetry
+    ? 'Run the same CSV into the same output folder again. Finished clips are checked and skipped; failed and missing clips download under their original names (e.g. 5.1.2).'
+    : 'Available after a run that had failed clips or was stopped. It reruns the same CSV into the same folder, downloading only what is missing, under the original names.');
+  setRetryButton(extractRateLimitBtn, `Extract Failed Clips${failed ? ` (${failed})` : ''}`, failed > 0, failed > 0
+    ? 'Save a CSV listing every failed clip with its original name (e.g. 5.1.2) and error.'
+    : 'Available after a run with failed clips. Saves a CSV listing each failed clip with its original name and error.');
+  setRetryButton(extractAgeRestrictionBtn, `Extract Age Restriction Errors${ageRestricted ? ` (${ageRestricted})` : ''}`, ageRestricted > 0, ageRestricted > 0
+    ? 'Save a CSV listing only the age-restricted clips, with their original names.'
+    : 'Available after a run where some clips failed because the video is age-restricted.');
+
+  failuresBox.hidden = !canRetry;
+  if (!canRetry) return;
+  document.getElementById('downloader-failures-title').textContent = failed > 0
+    ? `${failed} clip${failed === 1 ? '' : 's'} failed`
+    : 'Run stopped before finishing';
+  const reasons = [
+    [summary.rateLimitCount, 'rate limited'], [ageRestricted, 'age-restricted'],
+    [summary.qualityUnavailableCount, 'quality unavailable'], [summary.forbiddenCount, 'forbidden'],
+    [summary.unavailableCount, 'video unavailable'], [summary.authenticationCount, 'sign-in required'],
+    [summary.validationFailedCount, 'failed validation'], [summary.outputConflictCount, 'output conflict'],
+    [summary.formatCount, 'format error'], [summary.otherErrorCount, 'other error'],
+  ].filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+  document.getElementById('downloader-failures-detail').textContent =
+    `${reasons.length ? `${reasons.join(', ')}. ` : ''}Retry reruns the same CSV and skips finished clips, or export the failed clips to a new CSV.`;
+}
+updateRetryButtons();
+
 // Setup download error summary listener
 window.electronAPI.onDownloadErrorSummary?.((summary) => {
   console.log('📊 [Download Error Summary]:', summary);
-  
-  if (errorExtractionContainer) {
-    // Every failure category is retryable from one exported CSV.
-    if (summary.failedCount > 0) {
-      errorExtractionContainer.style.display = 'flex';
-      
-      if (extractRateLimitBtn) {
-        extractRateLimitBtn.textContent = `Extract Failed Clips (${summary.failedCount})`;
-        extractRateLimitBtn.style.display = 'inline-block';
-      }
-      
-      // Show age restriction button only if there are age restriction errors
-      if (extractAgeRestrictionBtn && summary.ageRestrictionCount > 0) {
-        extractAgeRestrictionBtn.textContent = `Extract Age Restriction Errors (${summary.ageRestrictionCount})`;
-        extractAgeRestrictionBtn.style.display = 'inline-block';
-      } else if (extractAgeRestrictionBtn) {
-        extractAgeRestrictionBtn.style.display = 'none';
-      }
-    } else {
-      errorExtractionContainer.style.display = 'none';
-    }
-  }
+  updateRetryButtons(summary);
 });
 
 // Setup CapCut log listener
@@ -237,9 +296,13 @@ startBtn.addEventListener('click', () => {
     return;
   }
 
+  lastDownloadRequest = { csvPath, outputPath };
   clearDownloaderLog();
   logDownloader(`🚀 Starting 5-Sec Download — strict quality: minimum ${minimum}p, maximum ${resolution === 'auto' ? 'best available' : `${resolution}p`}`);
-  if (errorExtractionContainer) errorExtractionContainer.style.display = 'none';
+  updateRetryButtons();
+  downloadRun = { total: null, ok: 0, skipped: 0, failed: 0 };
+  renderDownloadRun();
+  setRunStatus('Running', 'running');
   startBtn.disabled = true;
   stopBtn.disabled = false;
   stopBtn.textContent = 'Stop';
@@ -254,6 +317,7 @@ startBtn.addEventListener('click', () => {
       console.log('✅ startDownload IPC returned:', result);
       if (!result.success) {
         logDownloader(`❌ ${result.error}`);
+        setRunStatus('Failed to start', 'err');
         startBtn.disabled = false;
         stopBtn.disabled = true;
         downloaderResolutionInput.disabled = false;
@@ -264,6 +328,7 @@ startBtn.addEventListener('click', () => {
     .catch((err) => {
       console.error('❌ startDownload IPC error:', err);
       logDownloader(`❌ Download failed: ${err.message}`);
+      setRunStatus('Failed to start', 'err');
       startBtn.disabled = false;
       stopBtn.disabled = true;
       downloaderResolutionInput.disabled = false;
@@ -279,6 +344,7 @@ stopBtn.addEventListener('click', () => {
   startBtn.disabled = true;
   stopBtn.disabled = true;
   stopBtn.textContent = 'Stopping...';
+  setRunStatus('Stopping…', 'running');
   window.electronAPI.stopDownload()
     .then((result) => {
       console.log('✅ stopDownload IPC returned:', result);
@@ -315,6 +381,14 @@ document.getElementById('open-output-btn').addEventListener('click', () => {
       console.error('❌ openFolder IPC error:', err);
       logDownloader(`❌ Error opening folder: ${err.message}`);
     });
+});
+
+// Retry: rerun the last CSV into the same folder; verified clips are skipped, so names stay as in the original run.
+retryFailedBtn.addEventListener('click', () => {
+  if (!lastDownloadRequest) return;
+  csvPathInput.value = lastDownloadRequest.csvPath;
+  outputPathInput.value = lastDownloadRequest.outputPath;
+  startBtn.click();
 });
 
 // Extract every failed clip, regardless of root cause

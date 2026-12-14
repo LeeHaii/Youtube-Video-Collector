@@ -122,105 +122,125 @@
     <!-- Tab 2: 5-Sec Downloader -->
     <div id="downloader-tab" class="tab-content">
       <div class="tool-container">
-        <h1>5-Sec Downloader</h1>
-
-        <!-- CSV Selector -->
-        <div class="form-section">
-          <label class="form-label">Input CSV:</label>
-          <div class="file-input-group">
-            <input type="text" id="csv-path" class="file-input" readonly placeholder="No file selected" />
-            <button id="csv-browse-btn" class="btn-secondary">Browse</button>
+        <div class="dl-head">
+          <div>
+            <h1>5-Sec Downloader</h1>
+            <p class="dl-hint">Download every marked clip from a collector CSV.</p>
+          </div>
+          <div class="dl-head-actions">
+            <button id="open-output-btn" class="btn-secondary">Open Output</button>
+            <button id="downloader-stop-btn" class="btn-danger" disabled>Stop</button>
           </div>
         </div>
 
-        <!-- Output Folder Selector -->
-        <div class="form-section">
-          <label class="form-label">Output Folder:</label>
-          <div class="file-input-group">
-            <input type="text" id="output-path" class="file-input" readonly placeholder="No folder selected" />
-            <button id="output-browse-btn" class="btn-secondary">Browse</button>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <label class="form-label" for="downloader-minimum">Minimum accepted quality:</label>
-          <select id="downloader-minimum" class="form-input">
-            <option value="144">144p</option><option value="240">240p</option>
-            <option value="360">360p</option><option value="480">480p</option>
-            <option value="720">720p</option><option value="1080" selected>1080p</option>
-            <option value="1440">1440p</option><option value="2160">2160p</option>
-          </select>
-          <p style="font-size:12px;color:#718096">If this quality cannot be delivered, the clip fails clearly. Choose a lower minimum explicitly for low-resolution originals.</p>
-          <label><input type="checkbox" id="downloader-replace-existing"> Replace existing clips after the new download passes validation</label>
-        </div>
-        <div class="form-section">
-          <label class="form-label" for="downloader-resolution">Maximum quality:</label>
-          <select id="downloader-resolution" class="form-input" aria-describedby="downloader-resolution-hint">
-            <option value="auto">Best available (may exceed 4K)</option>
-            <option value="360">360p</option>
-            <option value="480">480p</option>
-            <option value="720">720p</option>
-            <option value="1080" selected>1080p (Full HD)</option>
-            <option value="1440">1440p (2K)</option>
-            <option value="2160">2160p (4K)</option>
-          </select>
-          <p id="downloader-resolution-hint" style="font-size: 12px; color: #718096; margin: 6px 0 0;">
-            Quality uses the shorter dimension, so 1080 × 1920 portrait video counts as 1080p. Downloads must meet your minimum and keep the chosen quality through retries.
-            MP4 output uses 8-bit H.264 SDR and preserves the source frame rate. Some Windows players may not support 4K at 60 fps.
-          </p>
-        </div>
-
-        <!-- Sleep Intervals Settings -->
-        <div class="form-section">
-          <label class="form-label">Sleep Intervals (to avoid rate limiting):</label>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-            <!-- Clip Sleep -->
-            <div>
-              <label style="font-size: 12px; color: #718096; display: block; margin-bottom: 4px;">Between Clips
-                (seconds)</label>
-              <div style="display: flex; gap: 6px; align-items: center;">
-                <input type="number" id="clip-sleep-min" class="form-input" value="1" min="0" step="0.5"
-                  style="flex: 1;" title="Minimum seconds between clips" />
-                <span style="color: #718096; font-size: 12px;">to</span>
-                <input type="number" id="clip-sleep-max" class="form-input" value="2" min="0" step="0.5"
-                  style="flex: 1;" title="Maximum seconds between clips" />
+        <div class="dl-body">
+          <div class="dl-col">
+            <section class="dl-card">
+              <h2 class="dl-card-title">Source &amp; destination</h2>
+              <label class="dl-label" for="csv-path">Input CSV</label>
+              <div class="file-input-group">
+                <input type="text" id="csv-path" class="file-input" readonly placeholder="No file selected" />
+                <button id="csv-browse-btn" class="btn-secondary">Browse</button>
               </div>
-            </div>
-            <!-- Row Sleep -->
-            <div>
-              <label style="font-size: 12px; color: #718096; display: block; margin-bottom: 4px;">Between Rows
-                (seconds)</label>
-              <div style="display: flex; gap: 6px; align-items: center;">
-                <input type="number" id="row-sleep-min" class="form-input" value="10" min="0" step="0.5"
-                  style="flex: 1;" title="Minimum seconds between rows" />
-                <span style="color: #718096; font-size: 12px;">to</span>
-                <input type="number" id="row-sleep-max" class="form-input" value="15" min="0" step="0.5"
-                  style="flex: 1;" title="Maximum seconds between rows" />
+              <label class="dl-label" for="output-path">Output folder</label>
+              <div class="file-input-group">
+                <input type="text" id="output-path" class="file-input" readonly placeholder="No folder selected" />
+                <button id="output-browse-btn" class="btn-secondary">Browse</button>
               </div>
-            </div>
+            </section>
+
+            <section class="dl-card">
+              <h2 class="dl-card-title">Quality</h2>
+              <div class="dl-grid2">
+                <div>
+                  <label class="dl-label" for="downloader-minimum">Minimum</label>
+                  <select id="downloader-minimum" class="form-input" aria-describedby="downloader-quality-hint">
+                    <option value="144">144p</option><option value="240">240p</option>
+                    <option value="360">360p</option><option value="480">480p</option>
+                    <option value="720">720p</option><option value="1080" selected>1080p</option>
+                    <option value="1440">1440p</option><option value="2160">2160p</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="dl-label" for="downloader-resolution">Maximum</label>
+                  <select id="downloader-resolution" class="form-input" aria-describedby="downloader-quality-hint">
+                    <option value="auto">Best available (may exceed 4K)</option>
+                    <option value="360">360p</option>
+                    <option value="480">480p</option>
+                    <option value="720">720p</option>
+                    <option value="1080" selected>1080p (Full HD)</option>
+                    <option value="1440">1440p (2K)</option>
+                    <option value="2160">2160p (4K)</option>
+                  </select>
+                </div>
+              </div>
+              <p id="downloader-quality-hint" class="dl-hint">Clips below the minimum fail instead of saving low quality; choose a lower minimum for low-resolution originals. Quality uses the shorter side, so 1080 × 1920 portrait video counts as 1080p.</p>
+              <label class="checkbox-label dl-check">
+                <input type="checkbox" id="downloader-replace-existing" />
+                <span>Replace existing clips<span class="dl-hint">Only after the new download passes validation.</span></span>
+              </label>
+              <details class="dl-details">
+                <summary>Output format details</summary>
+                <p class="dl-hint">MP4 output uses 8-bit H.264 SDR and keeps the source frame rate. Downloads keep the chosen quality through retries. Some Windows players can't play 4K at 60 fps.</p>
+              </details>
+            </section>
+
+            <section class="dl-card">
+              <details class="dl-details">
+                <summary>Pacing — avoid rate limiting</summary>
+                <div class="dl-grid2">
+                  <div>
+                    <span class="dl-label">Between clips (seconds)</span>
+                    <div class="dl-range">
+                      <input type="number" id="clip-sleep-min" class="form-input" value="1" min="0" step="0.5" aria-label="Minimum seconds between clips" />
+                      <span class="dl-hint">to</span>
+                      <input type="number" id="clip-sleep-max" class="form-input" value="2" min="0" step="0.5" aria-label="Maximum seconds between clips" />
+                    </div>
+                  </div>
+                  <div>
+                    <span class="dl-label">Between rows (seconds)</span>
+                    <div class="dl-range">
+                      <input type="number" id="row-sleep-min" class="form-input" value="10" min="0" step="0.5" aria-label="Minimum seconds between rows" />
+                      <span class="dl-hint">to</span>
+                      <input type="number" id="row-sleep-max" class="form-input" value="15" min="0" step="0.5" aria-label="Maximum seconds between rows" />
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </section>
+
+            <button id="downloader-start-btn" class="btn-primary dl-start">Start Download</button>
           </div>
-        </div>
 
-        <!-- Control Buttons -->
-        <div class="form-section button-row">
-          <button id="downloader-start-btn" class="btn-primary">Start</button>
-          <button id="downloader-stop-btn" class="btn-danger" disabled>Stop</button>
-          <button id="open-output-btn" class="btn-secondary">Open Output</button>
-        </div>
+          <div class="dl-col">
+            <section class="dl-card">
+              <h2 class="dl-card-title">Run <span id="downloader-run-status" class="dl-badge" role="status" aria-live="polite">Idle</span></h2>
+              <div class="dl-progress" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="downloader-progress"><div id="downloader-progress-bar"></div></div>
+              <p id="downloader-progress-text" class="dl-hint">No run yet.</p>
+              <div class="dl-stats">
+                <div class="dl-stat ok"><b id="downloader-stat-ok">0</b><span>Downloaded</span></div>
+                <div class="dl-stat"><b id="downloader-stat-skipped">0</b><span>Already done</span></div>
+                <div class="dl-stat err"><b id="downloader-stat-failed">0</b><span>Failed</span></div>
+                <div class="dl-stat"><b id="downloader-stat-remaining">–</b><span>Remaining</span></div>
+              </div>
+              <!-- Shown only after a run with failed clips or a stop -->
+              <div id="downloader-failures" class="dl-callout" hidden>
+                <b id="downloader-failures-title">Clips failed</b>
+                <p id="downloader-failures-detail" class="dl-hint"></p>
+              </div>
+              <!-- Disabled until a run ends with failures; tooltips set in tools-handler.js -->
+              <div class="dl-actions">
+                <button id="retry-failed-btn" class="btn-primary" disabled>Retry Failed Clips</button>
+                <button id="extract-rate-limit-btn" class="btn-secondary" disabled>Extract Failed Clips</button>
+                <button id="extract-age-restriction-btn" class="btn-secondary" disabled>Extract Age Restriction Errors</button>
+              </div>
+            </section>
 
-        <!-- Error Extraction Buttons (Hidden by Default) -->
-        <div class="form-section button-row" id="error-extraction-buttons" style="display: none; gap: 10px;">
-          <button id="extract-rate-limit-btn" class="btn-secondary"
-            title="Extract every failed clip to CSV for retry">Extract Failed Clips</button>
-          <button id="extract-age-restriction-btn" class="btn-secondary"
-            title="Extract age-restricted videos to CSV for retry" style="display: none;">Extract Age Restriction
-            Errors</button>
-        </div>
-
-        <!-- Log Area -->
-        <div class="log-section">
-          <label class="form-label">Log:</label>
-          <div id="downloader-log" class="log-output"></div>
+            <section class="dl-card dl-log-card">
+              <h2 class="dl-card-title">Log</h2>
+              <div id="downloader-log" class="log-output"></div>
+            </section>
+          </div>
         </div>
 
         <!-- Footer -->
@@ -585,7 +605,14 @@
         <button id="settings-close-btn" class="settings-close-btn">✕</button>
       </div>
 
+      <div class="settings-tabs" role="tablist">
+        <button type="button" class="settings-tab active" role="tab" aria-selected="true" data-settings-tab="settings-youtube">▶️ YouTube</button>
+        <button type="button" class="settings-tab" role="tab" aria-selected="false" data-settings-tab="settings-features">⚙️ Features</button>
+        <button type="button" class="settings-tab" role="tab" aria-selected="false" data-settings-tab="settings-credit">❤️ Credit</button>
+      </div>
+
       <div class="settings-modal-body">
+        <div id="settings-youtube" class="settings-tab-panel active" role="tabpanel">
         <div class="settings-section">
           <label class="settings-label">YouTube ad blocking</label>
           <p id="ublock-status" class="settings-status" role="status" aria-live="polite">Checking uBlock Origin…</p>
@@ -610,7 +637,9 @@
             <button type="button" id="clear-filter-cache-btn" class="settings-btn-inline">Clear Cache</button>
           </div>
         </div>
+        </div>
 
+        <div id="settings-features" class="settings-tab-panel" role="tabpanel">
         <!-- Autosave Interval Setting -->
         <div class="settings-section">
           <label class="settings-label">Auto-save Interval (minutes):</label>
@@ -639,9 +668,10 @@
             </div>
           </div>
         </div>
+        </div>
 
         <!-- Credit Section -->
-        <div class="settings-credit-section">
+        <div id="settings-credit" class="settings-tab-panel settings-credit-section" role="tabpanel">
           <div class="credit-content">
             <h3>Rhymx's Youtube Ultimate Tool</h3>
             <p>Made with ❤️ by TranDucThang</p>

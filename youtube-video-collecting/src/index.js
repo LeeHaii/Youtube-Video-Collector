@@ -11,7 +11,8 @@ const {
   buildDownloadErrorSummary,
   consumeDownloaderStdout,
   createDownloadParseState,
-  mergeErrorsForCsv,
+  failedClipRecords,
+  formatFailedClipsCsv,
   validateDownloadCompletion,
   buildRetryPolicy,
 } = require('./downloader-summary');
@@ -42,9 +43,7 @@ let downloadProcess = null;
 let downloadStarting = false;
 let latestDownloadRetryPolicy = null;
 let downloadStopFlagPath = null;  // Path to stop flag file for graceful shutdown
-let rateLimitErrors = [];  // Track rate limit errors: {url, timestamps}
-let ageRestrictionErrors = [];  // Track age restriction errors: {url, timestamps}
-let failedDownloadErrors = [];  // Track every failed clip, including YouTube 403s
+let failedDownloadClips = [];  // CLIP_RESULT records of the last run's failed clips
 let latestDownloadSummary = null;
 let currentInputCsvPath = '';  // Store input CSV path for error extraction
 
@@ -540,9 +539,7 @@ ipcMain.handle('start-download', async (event, csvPath, outputPath, clipSleepMin
     }
 
     // Reset error tracking
-    rateLimitErrors = [];
-    ageRestrictionErrors = [];
-    failedDownloadErrors = [];
+    failedDownloadClips = [];
     latestDownloadSummary = null;
     currentInputCsvPath = csvPath;
 
@@ -629,9 +626,7 @@ ipcMain.handle('start-download', async (event, csvPath, outputPath, clipSleepMin
       const trailing = consumeDownloaderStdout(parseState, stdoutDecoder.end(), true);
       if (trailing) mainWindow.webContents.send('download-log', trailing);
       latestDownloadRetryPolicy = buildRetryPolicy(parseState, policy);
-      failedDownloadErrors = parseState.errors;
-      rateLimitErrors = failedDownloadErrors.filter((item) => item.category === 'RATE_LIMIT');
-      ageRestrictionErrors = failedDownloadErrors.filter((item) => item.category === 'AGE_RESTRICTION');
+      failedDownloadClips = failedClipRecords(parseState);
       latestDownloadSummary = buildDownloadErrorSummary(parseState);
 
       console.log(`✅ Download process exited with code: ${code}`);
@@ -698,33 +693,15 @@ ipcMain.handle('stop-download', async (event) => {
   return { success: false, error: 'No download in progress' };
 });
 
-function formatDownloadErrorsCsv(errors) {
-  return mergeErrorsForCsv(errors).map((errorItem) => {
-    const timestamps = errorItem.timestamps.map((timestamp) => {
-      const hours = Math.floor(timestamp / 3600);
-      const minutes = Math.floor((timestamp % 3600) / 60);
-      const seconds = Math.floor(timestamp % 60);
-      if (hours > 0) {
-        return `${hours}.${String(minutes).padStart(2, '0')}.${String(seconds).padStart(2, '0')}`;
-      }
-      return `${minutes}.${String(seconds).padStart(2, '0')}`;
-    }).join(';');
-    const escapedUrl = `"${errorItem.url.replaceAll('"', '""')}"`;
-    return `${escapedUrl},${timestamps}`;
-  }).join('\n') + '\n';
-}
-
-// 5-Sec Downloader - Extract all failed clips to CSV. The legacy IPC name is
-// retained so installed renderer bundles remain compatible during upgrades.
-ipcMain.handle('extract-rate-limit-errors', async (event) => {
+async function saveFailedClipsCsv(records, title, defaultPath) {
   try {
-    if (failedDownloadErrors.length === 0) {
+    if (records.length === 0) {
       return { success: false, error: 'No failed clips to extract' };
     }
 
     const { filePath } = await dialog.showSaveDialog(mainWindow, {
-      title: 'Save Failed Clips CSV',
-      defaultPath: 'failed_downloads.csv',
+      title,
+      defaultPath,
       filters: [{ name: 'CSV Files', extensions: ['csv'] }],
     });
 
@@ -732,8 +709,7 @@ ipcMain.handle('extract-rate-limit-errors', async (event) => {
       return { success: false, error: 'Save dialog cancelled' };
     }
 
-    const csvContent = formatDownloadErrorsCsv(failedDownloadErrors);
-    fs.writeFileSync(filePath, csvContent, 'utf-8');
+    fs.writeFileSync(filePath, formatFailedClipsCsv(records), 'utf-8');
     if (latestDownloadRetryPolicy) fs.writeFileSync(filePath + '.quality.json', JSON.stringify(latestDownloadRetryPolicy, null, 2), 'utf8');
     console.log(`💾 Failed clips saved to: ${filePath}`);
     return { success: true, filePath };
@@ -741,56 +717,17 @@ ipcMain.handle('extract-rate-limit-errors', async (event) => {
     console.error(`❌ Error extracting failed clips: ${error.message}`);
     return { success: false, error: error.message };
   }
-});
+}
+
+// 5-Sec Downloader - Extract all failed clips to CSV. The legacy IPC name is
+// retained so installed renderer bundles remain compatible during upgrades.
+ipcMain.handle('extract-rate-limit-errors', () =>
+  saveFailedClipsCsv(failedDownloadClips, 'Save Failed Clips CSV', 'failed_downloads.csv'));
 
 // 5-Sec Downloader - Extract Age Restriction Errors to CSV
-ipcMain.handle('extract-age-restriction-errors', async (event) => {
-  try {
-    if (ageRestrictionErrors.length === 0) {
-      return { success: false, error: 'No age restriction errors to extract' };
-    }
-
-    const { filePath } = await dialog.showSaveDialog(mainWindow, {
-      title: 'Save Age Restriction Errors CSV',
-      defaultPath: 'age_restriction_errors.csv',
-      filters: [{ name: 'CSV Files', extensions: ['csv'] }],
-    });
-
-    if (!filePath) {
-      return { success: false, error: 'Save dialog cancelled' };
-    }
-
-    // Create CSV content in the same format as input
-    let csvContent = '';
-    for (const errorItem of ageRestrictionErrors) {
-      const url = errorItem.url;
-      const timestamps = errorItem.timestamps
-        .map(ts => {
-          // Convert seconds to mm.ss or hh.mm.ss format
-          const hours = Math.floor(ts / 3600);
-          const minutes = Math.floor((ts % 3600) / 60);
-          const seconds = Math.floor(ts % 60);
-          
-          if (hours > 0) {
-            return `${hours}.${String(minutes).padStart(2, '0')}.${String(seconds).padStart(2, '0')}`;
-          } else {
-            return `${minutes}.${String(seconds).padStart(2, '0')}`;
-          }
-        })
-        .join(';');
-      
-      csvContent += `${url},${timestamps}\n`;
-    }
-
-    fs.writeFileSync(filePath, csvContent, 'utf-8');
-    if (latestDownloadRetryPolicy) fs.writeFileSync(filePath + '.quality.json', JSON.stringify(latestDownloadRetryPolicy, null, 2), 'utf8');
-    console.log(`💾 Age restriction errors saved to: ${filePath}`);
-    return { success: true, filePath };
-  } catch (error) {
-    console.error(`❌ Error extracting age restriction errors: ${error.message}`);
-    return { success: false, error: error.message };
-  }
-});
+ipcMain.handle('extract-age-restriction-errors', () =>
+  saveFailedClipsCsv(failedDownloadClips.filter((record) => record.status === 'AGE_RESTRICTION'),
+    'Save Age Restriction Errors CSV', 'age_restriction_errors.csv'));
 
 // Open Folder
 ipcMain.handle('open-folder', async (event, folderPath) => {

@@ -270,6 +270,33 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(summary.failed, 1)
         self.assertEqual(summary.exit_code(), downloader.EXIT_PARTIAL_FAILURE)
 
+    def test_rerun_skips_pauses_for_reused_clips(self):
+        def fake_download(_url, _timestamp, _duration, output_template, *_args, **_kwargs):
+            reused = Path(output_template).name.startswith("1.")
+            return downloader.ClipOutcome("OK", record={"reused": reused})
+
+        slept = []
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary_path = Path(temporary_directory)
+            csv_path = temporary_path / "input.csv"
+            csv_path.write_text(
+                "https://www.youtube.com/watch?v=a,0.05;0.10\n"
+                "https://www.youtube.com/watch?v=b,0.05\n"
+                "https://www.youtube.com/watch?v=c,0.05\n",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {"LOCALAPPDATA": str(temporary_path / "app-data")}):
+                summary = downloader.process_clips(
+                    str(csv_path), str(temporary_path / "output"), Path("ffmpeg.exe"), None,
+                    clip_sleep_min=1, clip_sleep_max=1, row_sleep_min=2, row_sleep_max=2,
+                    log_callback=lambda _message: None, download_clip_func=fake_download,
+                    sleep_func=slept.append,
+                )
+
+        self.assertEqual(summary.succeeded, 4)
+        # Row 1 is fully reused: no pauses. Row 2 downloads: one clip pause + one row pause.
+        self.assertEqual(sum(slept), 1 + 2)
+
 
 @unittest.skipUnless(REAL_YT_DLP_AVAILABLE, "install pinned yt-dlp dependencies to verify real format selection")
 class RealFormatSelectionTests(unittest.TestCase):

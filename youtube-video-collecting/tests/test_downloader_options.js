@@ -26,8 +26,8 @@ function mainHandlerHarness(verify = async () => ({ schemaVersion: 2 })) {
   const context = vm.createContext({
     __dirname: path.join(__dirname, '../src'),
     ipcMain: { handle(_channel, callback) { handler = callback; } },
-    downloadProcess: null, downloadStarting: false, latestDownloadRetryPolicy: null, downloadStopFlagPath: null, rateLimitErrors: [], ageRestrictionErrors: [],
-    failedDownloadErrors: [], latestDownloadSummary: null, currentInputCsvPath: '',
+    downloadProcess: null, downloadStarting: false, latestDownloadRetryPolicy: null, downloadStopFlagPath: null,
+    failedDownloadClips: [], latestDownloadSummary: null, currentInputCsvPath: '',
     console: { log() {}, error() {}, warn() {} },
     fs: { existsSync: (name) => !name.endsWith('.quality.json'), unlinkSync() {} }, path, os, process: { env: {} },
     StringDecoder: require('node:string_decoder').StringDecoder,
@@ -94,7 +94,7 @@ test('preload forwards explicit resolution and defaults legacy calls to strict 1
 
 function rendererHarness(startResult = Promise.resolve({ success: true })) {
   const elements = new Map(), calls = [];
-  let completion;
+  let completion, onLog, onClip, onSummary;
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, {
       value: '', textContent: '', style: {}, disabled: false, checked: false, listeners: {},
@@ -107,6 +107,9 @@ function rendererHarness(startResult = Promise.resolve({ success: true })) {
     console: { log() {}, warn() {}, error() {} },
     window: { electronAPI: {
       onDownloadComplete(callback) { completion = callback; },
+      onDownloadLog(callback) { onLog = callback; },
+      onDownloadClipResult(callback) { onClip = callback; },
+      onDownloadErrorSummary(callback) { onSummary = callback; },
       startDownload(...args) { calls.push(args); return startResult; },
       stopDownload: async () => ({ success: true }),
     } },
@@ -115,7 +118,7 @@ function rendererHarness(startResult = Promise.resolve({ success: true })) {
   element('csv-path').value = 'input.csv';
   element('output-path').value = 'output';
   element('downloader-resolution').value = '2160';
-  return { element, calls, complete: (result) => completion(result) };
+  return { element, calls, complete: (result) => completion(result), log: (m) => onLog(m), clip: (r) => onClip(r), summary: (s) => onSummary(s) };
 }
 
 test('renderer captures selection and locks it through running and stopping', async () => {
@@ -153,6 +156,28 @@ test('renderer unlocks resolution on every completion and failed start', async (
   }
 });
 
+
+test('run card counts clip results against the logged total and shows failures only when needed', async () => {
+  const h = rendererHarness();
+  assert.equal(h.element('downloader-failures').hidden, true);
+  h.element('downloader-start-btn').listeners.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  h.log('Processing 2 non-empty rows / 4 clips\n');
+  h.clip({ status: 'OK', row: 1, pair: 1, clip: 1, outputDimensions: [1920, 1080], encoding: { fps: 30 } });
+  h.clip({ status: 'OK', reused: true, row: 1, pair: 1, clip: 2, outputDimensions: [1920, 1080], encoding: { fps: 30 } });
+  h.clip({ status: 'RATE_LIMIT', row: 2, pair: 1, clip: 1 });
+  assert.equal(h.element('downloader-stat-ok').textContent, 1);
+  assert.equal(h.element('downloader-stat-skipped').textContent, 1);
+  assert.equal(h.element('downloader-stat-failed').textContent, 1);
+  assert.equal(h.element('downloader-stat-remaining').textContent, 1);
+  assert.equal(h.element('downloader-progress-bar').style.width, '75%');
+  h.summary({ failedCount: 1, rateLimitCount: 1, ageRestrictionCount: 0 });
+  assert.equal(h.element('downloader-failures').hidden, false);
+  assert.equal(h.element('downloader-failures-title').textContent, '1 clip failed');
+  assert.match(h.element('downloader-failures-detail').textContent, /^1 rate limited\./);
+  h.complete({ partial: true, code: 2, summary: {} });
+  assert.equal(h.element('downloader-run-status').textContent, 'Finished with failures');
+});
 
 test('preflight rejects stale binaries and reserves the run against simultaneous starts', async () => {
   const rejected = mainHandlerHarness(async () => { throw new Error('stale binary'); });
