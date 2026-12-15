@@ -113,6 +113,7 @@ class VideoQualityState:
     target: tuple | None = None
     attempts: list = field(default_factory=list)
     discovery_errors: list = field(default_factory=list)
+    failed_profiles: dict = field(default_factory=dict)  # profile name -> monotonic time it may be retried
 
     def accept(self, policy, encoding):
         edge = policy.check(encoding.width, encoding.height, encoding.fps, self.target)

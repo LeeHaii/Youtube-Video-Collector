@@ -24,14 +24,22 @@ class ControlledSession:
     inventories = {}
     failures = {}
     calls = []
+    discover_failures = set()
+    select_failures = {}
+    discovers = []
     def __init__(self, url, profile, *_):
         self.url, self.profile = url, profile
         self.inventory_info = None
         self.info = {'duration': 100}
     def discover(self, policy):
+        self.discovers.append(self.profile.name)
+        if self.profile.name in self.discover_failures:
+            raise RuntimeError('ERROR: Requested format is not available')
         self.inventory_info = {'formats': self.inventories.get(self.profile.name, [])}
         return candidates(self.inventory_info['formats'], policy)
     def select(self, candidate, start):
+        if candidate['format_id'] in self.select_failures:
+            raise self.select_failures[candidate['format_id']]
         self.encoding_policy = d.EncodingPolicy(candidate['width'], candidate['height'], candidate['fps'], 'SDR', True)
         return self.encoding_policy
     def download(self, start, end, output):
@@ -52,15 +60,18 @@ class QualityTests(unittest.TestCase):
         ControlledSession.inventories = {'standard': [video()], 'safari-hls': [video()], 'embedded': []}
         ControlledSession.failures = {}
         ControlledSession.calls = []
+        ControlledSession.discover_failures = set()
+        ControlledSession.select_failures = {}
+        ControlledSession.discovers = []
         self.directory = tempfile.TemporaryDirectory()
         self.base = Path(self.directory.name)
         self.addCleanup(self.directory.cleanup)
 
-    def run_clip(self, start=0, sessions=None, state=None, policy=None, **kwargs):
+    def run_clip(self, start=0, sessions=None, state=None, policy=None, sleep_func=lambda _: None, **kwargs):
         return d.download_clip('https://www.youtube.com/watch?v=test', start, 5,
             str(self.base / f'{start}.%(ext)s'), Path('ffmpeg'), self.base, None, 0,
             sessions if sessions is not None else {}, session_factory=ControlledSession,
-            log_callback=lambda _: None, sleep_func=lambda _: None,
+            log_callback=lambda _: None, sleep_func=sleep_func,
             quality_state=state, quality_policy=policy or QualityPolicy(), **kwargs)
 
     def test_combined_hd_beats_separate_low_and_requires_real_audio(self):
@@ -126,6 +137,64 @@ class QualityTests(unittest.TestCase):
         result = self.run_clip()
         self.assertEqual(result.status, 'VALIDATION_FAILED')
         self.assertEqual(len(ControlledSession.calls), 1)
+
+    def test_failed_discovery_profile_is_not_retried_for_every_clip(self):
+        ControlledSession.discover_failures = {'embedded'}
+        sessions, state = {}, VideoQualityState()
+        for start in (0, 10, 20):
+            self.assertTrue(self.run_clip(start, sessions, state).ok)
+        self.assertEqual(ControlledSession.discovers.count('embedded'), 1)
+
+    def test_all_profiles_failing_are_all_retried_on_next_clip(self):
+        ControlledSession.discover_failures = {'standard', 'safari-hls', 'embedded'}
+        sessions, state = {}, VideoQualityState()
+        self.assertFalse(self.run_clip(0, sessions, state).ok)
+        self.assertFalse(self.run_clip(10, sessions, state).ok)
+        self.assertEqual(ControlledSession.discovers, ['standard', 'safari-hls', 'embedded'] * 2)
+
+    def test_quality_rejection_moves_to_next_candidate_without_waiting(self):
+        ControlledSession.inventories = {'standard': [video(), video(format_id='1080b')]}
+        ControlledSession.select_failures = {'1080b': QualityUnavailable('Source 3840x2160 does not meet 1080p minimum / 1080 maximum')}
+        sleeps = []
+        result = self.run_clip(sleep_func=sleeps.append)
+        self.assertTrue(result.ok, result)
+        self.assertEqual((result.attempts, sleeps), (2, []))
+
+    def test_session_select_applies_the_chosen_format(self):
+        # yt-dlp compiles params['format'] once; select() must replace the compiled selector too.
+        def fmt(format_id, edge, **extra):
+            return {'format_id': format_id, 'width': edge * 16 // 9, 'height': edge, 'fps': 30, 'vcodec': 'avc1',
+                    'acodec': 'none', 'ext': 'mp4', 'protocol': 'https', 'url': f'https://media.invalid/{format_id}', **extra}
+        formats = [{'format_id': 'a', 'vcodec': 'none', 'acodec': 'mp4a', 'ext': 'm4a', 'protocol': 'https', 'url': 'https://media.invalid/a'},
+                   fmt('720', 720), fmt('1080', 1080), fmt('2160', 2160)]
+        url = 'https://www.youtube.com/watch?v=abcdefghijk'
+        session = d.VideoDownloadSession(url, d.DOWNLOAD_PROFILES[0], Path('ffmpeg'), self.base, 0, None, lambda _: None)
+        session.inventory_info = {'id': 'abcdefghijk', 'title': 't', 'extractor': 'youtube', 'extractor_key': 'Youtube',
+                                  'webpage_url': url, 'formats': formats}
+        session.quality_policy = QualityPolicy(360, 1080)
+        def probe(info, *_args, **_kwargs):
+            chosen, _ = d.selected_video(info)
+            return d.EncodingPolicy(chosen['width'], chosen['height'], 30, 'SDR', True)
+        with patch.object(d, 'check_encoding_tools', return_value=Path('ffprobe')), patch.object(d, 'resolve_encoding_policy', probe):
+            for wanted in ('720+a', '1080+a'):
+                encoding = session.select({'format_id': wanted}, 0)
+                self.assertEqual(session.info['format_id'], wanted)
+                self.assertEqual(encoding.height, int(wanted.split('+')[0]))
+        session.close()
+
+    def test_clip_records_live_in_hidden_folder_and_legacy_records_still_reuse(self):
+        self.assertTrue(self.run_clip().ok)
+        record = self.base / '.downloader' / '0.quality.json'
+        self.assertTrue(record.exists())
+        self.assertEqual(sorted(p.name for p in self.base.iterdir() if p.is_file()), ['0.mp4'])
+        legacy = self.base / '0.quality.json'
+        record.replace(legacy)
+        with patch.object(d, 'validate_output'), patch.object(d, 'check_encoding_tools', return_value=Path('ffprobe')):
+            self.assertTrue(self.run_clip().record['reused'])
+        stale = self.base / '10.quality.json'
+        stale.write_text('{}', encoding='utf-8')
+        self.assertTrue(self.run_clip(10, replace_existing=True).ok)
+        self.assertFalse(stale.exists())  # publishing removes the old beside-the-clip record
 
     def test_existing_conflict_matching_reuse_and_tampered_hash(self):
         (self.base / '0.mp4').write_bytes(b'old unrelated media')
@@ -196,7 +265,7 @@ class QualityTests(unittest.TestCase):
         self.assertEqual((summary.succeeded, summary.count('QUALITY_UNAVAILABLE')), (1, 2))
         self.assertEqual(summary.processed, 3)
         self.assertFalse((self.base / 'output/.downloader.lock').exists())
-        records = [json.loads(line) for line in next((self.base / 'output').glob('run-*.jsonl')).read_text(encoding='utf-8').splitlines()]
+        records = [json.loads(line) for line in next((self.base / 'output' / '.downloader').glob('run-*.jsonl')).read_text(encoding='utf-8').splitlines()]
         self.assertEqual([r['status'] for r in records], ['OK', 'QUALITY_UNAVAILABLE', 'QUALITY_UNAVAILABLE'])
         self.assertEqual(len({r['clipId'] for r in records}), 3)
         self.assertTrue(all(r['url'] == url for r in records), 'Canonical video ID must survive diagnostic redaction for retry export')

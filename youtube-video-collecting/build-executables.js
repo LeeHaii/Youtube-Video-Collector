@@ -18,7 +18,7 @@ function run(command, args, options = {}) {
   if (result.error || result.status !== 0) throw new Error(result.error?.message || String(result.stderr || 'Build failed'));
   return result.stdout?.toString().trim();
 }
-const expected = { 'yt-dlp': '2026.8.19', 'yt-dlp-ejs': '0.8.0', pyinstaller: '6.22.3' };
+const expected = { 'yt-dlp': '2026.12.12', 'yt-dlp-ejs': '0.9.0', pyinstaller: '6.22.3' };
 if (scripts.some((script) => media.has(script))) {
   const versions = JSON.parse(run(python, ['-c', 'import json,importlib.metadata as m; print(json.dumps({n:m.version(n) for n in ("yt-dlp","yt-dlp-ejs","pyinstaller")}))']));
   for (const [name, version] of Object.entries(expected)) {

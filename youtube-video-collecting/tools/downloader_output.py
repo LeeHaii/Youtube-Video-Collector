@@ -32,6 +32,19 @@ def atomic_json(path, value):
         temporary.unlink(missing_ok=True)
 
 
+METADATA_DIRECTORY = '.downloader'
+
+
+def metadata_directory(output_dir):
+    """Bookkeeping lives in one hidden folder, so select-all in a clip folder picks up only videos."""
+    path = Path(output_dir) / METADATA_DIRECTORY
+    path.mkdir(parents=True, exist_ok=True)
+    if os.name == 'nt':
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x2)  # FILE_ATTRIBUTE_HIDDEN
+    return path
+
+
 class RunLock:
     def __init__(self, directory, run_id):
         self.path = Path(directory) / '.downloader.lock'
@@ -53,15 +66,18 @@ class RunLock:
 class OutputTransaction:
     def __init__(self, destination, identity, replace_existing=False):
         self.destination = Path(destination)
-        self.sidecar = self.destination.with_suffix('.quality.json')
+        self.sidecar = self.destination.parent / METADATA_DIRECTORY / (self.destination.stem + '.quality.json')
+        # Folders written by older builds keep the record beside the clip.
+        self.legacy_sidecar = self.destination.with_suffix('.quality.json')
         self.identity = identity
         self.replace_existing = replace_existing
 
     def existing(self):
-        if not self.destination.exists() and not self.sidecar.exists():
+        sidecar = self.legacy_sidecar if not self.sidecar.exists() and self.legacy_sidecar.exists() else self.sidecar
+        if not self.destination.exists() and not sidecar.exists():
             return None
         try:
-            record = json.loads(self.sidecar.read_text(encoding='utf-8'))
+            record = json.loads(sidecar.read_text(encoding='utf-8'))
             if record['state'] != 'committed' or record['identity'] != self.identity or record['sha256'] != file_hash(self.destination):
                 raise ValueError('Provenance or content mismatch')
             return record
@@ -80,10 +96,12 @@ class OutputTransaction:
         record = {**record, 'identity': self.identity, 'sha256': file_hash(self.temporary),
                   'size': self.temporary.stat().st_size, 'state': 'pending'}
         # Pending provenance makes a crash between the two replacements non-reusable.
+        metadata_directory(self.destination.parent)
         atomic_json(self.sidecar, record)
         os.replace(self.temporary, self.destination)
         record['state'] = 'committed'
         atomic_json(self.sidecar, record)
+        self.legacy_sidecar.unlink(missing_ok=True)
         return record
 
     def __exit__(self, *_):
