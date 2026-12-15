@@ -1264,17 +1264,23 @@ function loadSettings() {
 /**
  * Start the autosave interval
  */
-function startAutosaveInterval() {
-  autosaveIntervalId = setInterval(async () => {
-    if (rows.length > 0 || currentRow.length > 0 || markers.length > 0 || collectorDrafts.hasDrafts()) {
-      try {
-        await window.electronAPI.saveRowAutosave(rows, currentRow, collectorSessionSnapshot());
-        console.log('💾 Auto-saved data');
-      } catch (err) {
-        console.warn('⚠️ Auto-save failed:', err);
-      }
+// Also called before an update restart. Returns false when there was data and saving it failed.
+async function autosaveCollector() {
+  if (rows.length > 0 || currentRow.length > 0 || markers.length > 0 || collectorDrafts.hasDrafts()) {
+    try {
+      const saved = await window.electronAPI.saveRowAutosave(rows, currentRow, collectorSessionSnapshot());
+      console.log('💾 Auto-saved data');
+      return saved?.success !== false;
+    } catch (err) {
+      console.warn('⚠️ Auto-save failed:', err);
+      return false;
     }
-  }, autosaveInterval * 60 * 1000); // autosaveInterval minutes
+  }
+  return true;
+}
+
+function startAutosaveInterval() {
+  autosaveIntervalId = setInterval(autosaveCollector, autosaveInterval * 60 * 1000); // autosaveInterval minutes
   
   console.log(`✅ Autosave interval started: ${autosaveInterval} minute(s)`);
 }

@@ -15,7 +15,8 @@
     "setup:ublock": "node tools/setup-ublock.js",
     "test:ublock": "node --test tests/test_ublock_release.js",
     "test:downloader": "node --test tests/test_downloader_options.js tests/test_downloader_summary.js tests/test_downloader_runtime.js",
-    "test:filter": "node --test tests/test_youtube_filter.js"
+    "test:filter": "node --test tests/test_youtube_filter.js",
+    "test:updater": "node --test tests/test_app_updater.js"
   },
   "keywords": [],
   "author": {
@@ -40,6 +41,7 @@
     "@electron-forge/maker-zip": "^7.11.1",
     "@electron-forge/plugin-auto-unpack-natives": "^7.11.1",
     "@electron-forge/plugin-fuses": "^7.11.1",
+    "@electron-forge/publisher-github": "^7.11.2",
     "@electron/fuses": "^1.8.0",
     "electron": "41.2.0"
   }

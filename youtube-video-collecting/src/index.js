@@ -1,7 +1,24 @@
-const { app, BrowserWindow, ipcMain, dialog, session, webContents } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, session, webContents, autoUpdater } = require('electron');
 const path = require('node:path');
 const fs = require('fs');
-const { spawn, execFile, execSync } = require('child_process');
+const childProcesses = require('child_process');
+const { execFile, execSync } = childProcesses;
+const { createUpdater } = require('./app-updater');
+
+// Every tool run is remembered so "Restart to update" can warn before killing one.
+const toolProcesses = new Set();
+function spawn(...args) {
+  const child = childProcesses.spawn(...args);
+  toolProcesses.add(child);
+  return child;
+}
+function toolProcessRunning() {
+  for (const child of toolProcesses) {
+    if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) return true;
+    toolProcesses.delete(child);
+  }
+  return false;
+}
 const os = require('os');
 const { UBlockOrigin } = require('./ublock-origin');
 const { CollectorBridge } = require('./collector-bridge');
@@ -210,6 +227,33 @@ ipcMain.handle('ublock-open', async (event, viewerId) => {
   catch (error) { return { error: error.message }; }
 });
 
+const updater = createUpdater({
+  autoUpdater,
+  // Only a Setup.exe install has Squirrel's Update.exe one folder above the app.
+  supported: app.isPackaged && process.platform === 'win32'
+    && fs.existsSync(path.join(path.dirname(process.execPath), '..', 'Update.exe')),
+  currentVersion: app.getVersion(),
+  onStatus: (status) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update-status', status); },
+});
+ipcMain.handle('update-status', (event) => {
+  if (event.sender !== mainWindow?.webContents) throw new Error('Unauthorized update request');
+  return updater.status();
+});
+ipcMain.handle('update-check', (event) => {
+  if (event.sender !== mainWindow?.webContents) throw new Error('Unauthorized update request');
+  return updater.check();
+});
+ipcMain.handle('update-install', (event, force) => {
+  if (event.sender !== mainWindow?.webContents) throw new Error('Unauthorized update request');
+  if (toolProcessRunning()) {
+    if (!force) return { busy: true };
+    // Windows does not end child processes with the app; they would keep running the old version's tools.
+    for (const child of toolProcesses) child.kill();
+  }
+  updater.install();
+  return { busy: false };
+});
+
 app.on('second-instance', (_event, argv) => {
   if (process.platform === 'win32' && argv.some((arg) => arg.startsWith('--collector-extension-id='))) {
     try { registerNativeHost(app, argv); }
@@ -298,6 +342,7 @@ app.whenReady().then(async () => {
   mainWindow = createWindow();
   mainWindow.webContents.on('did-start-loading', () => collectorBridge?.setReady(false));
   mainWindow.on('closed', () => collectorBridge?.setReady(false));
+  updater.start();
 
   // On OS X it's common to re-create a window in the app when the
   // dock icon is clicked and there are no other windows open.

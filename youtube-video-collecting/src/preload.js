@@ -61,6 +61,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Utility APIs
   openUrl: (url) => ipcRenderer.invoke('open-url', url),
 
+  // App updates
+  getUpdateStatus: () => ipcRenderer.invoke('update-status'),
+  checkForUpdates: () => ipcRenderer.invoke('update-check'),
+  installUpdate: (force = false) => ipcRenderer.invoke('update-install', force),
+  onUpdateStatus: (callback) => { ipcRenderer.on('update-status', (_event, status) => callback(status)); },
+
   // Event Listeners for process completion
   onDownloadClipResult: (callback) => { ipcRenderer.on('download-clip-result', (_event, record) => callback(record)); },
   onDownloadComplete: (callback) => {

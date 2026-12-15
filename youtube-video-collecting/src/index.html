@@ -690,6 +690,15 @@
             <p>Made with <svg class="icon icon-heart" viewBox="0 0 24 24" aria-label="love" role="img"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg> by TranDucThang</p>
             <a href="#" id="credit-facebook-link" class="credit-link">Follow on Facebook</a>
           </div>
+          <div class="settings-section">
+            <label class="settings-label">App updates</label>
+            <p id="update-status" class="settings-status" role="status" aria-live="polite"></p>
+            <div class="settings-row">
+              <button type="button" id="update-check-btn" class="settings-btn-inline" disabled>Check for updates</button>
+              <button type="button" id="update-install-btn" class="settings-btn-inline" hidden>Restart to update</button>
+            </div>
+            <p class="settings-hint">New versions download in the background. Your collected rows are saved before restarting.</p>
+          </div>
         </div>
       </div>
 
@@ -700,6 +709,12 @@
     </div>
   </div>
 
+  <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
+    <span id="update-banner-text"></span>
+    <button type="button" id="update-banner-restart-btn" class="settings-btn-inline">Restart to update</button>
+    <button type="button" id="update-banner-later-btn" class="settings-btn-inline">Later</button>
+  </div>
+
   <script src="i18n.js"></script>
   <script src="../extension/collector-link.js"></script>
   <script src="collector-session.js"></script>
@@ -707,6 +722,7 @@
   <script src="renderer.js"></script>
   <script src="tools-handler.js"></script>
   <script src="ublock-controls.js"></script>
+  <script src="update-controls.js"></script>
 </body>
 
 </html>

@@ -49,6 +49,14 @@ module.exports = {
       config: {},
     },
   ],
+  // `npm run publish` uploads Setup.exe, the .nupkg and RELEASES as a draft; publish it on GitHub to ship.
+  // The token comes from the GITHUB_TOKEN environment variable, never from this file.
+  publishers: [
+    {
+      name: '@electron-forge/publisher-github',
+      config: { repository: { owner: 'LeeHaii', name: 'Youtube-Video-Collector' }, draft: true },
+    },
+  ],
   plugins: [
     {
       name: '@electron-forge/plugin-auto-unpack-natives',

@@ -314,6 +314,24 @@ const I18N_VI = {
   '⚙️ Settings saved! Autosave: {m}m | Offset marking: {offset}': '⚙️ Đã lưu cài đặt! Tự động lưu: {m} phút | Đánh dấu lùi: {offset}',
   'ON': 'BẬT',
   'OFF': 'TẮT',
+  // App updates
+  'App updates': 'Cập nhật ứng dụng',
+  'Check for updates': 'Kiểm tra cập nhật',
+  'Restart to update': 'Khởi động lại để cập nhật',
+  'Later': 'Để sau',
+  'New versions download in the background. Your collected rows are saved before restarting.':
+    'Phiên bản mới được tải về trong nền. Các hàng đã thu thập sẽ được lưu trước khi khởi động lại.',
+  'Version {current}. Updates only work in the installed app.': 'Phiên bản {current}. Chỉ cập nhật được khi dùng bản đã cài đặt.',
+  'Version {current}.': 'Phiên bản {current}.',
+  'Version {current}. Checking for updates…': 'Phiên bản {current}. Đang kiểm tra cập nhật…',
+  'Version {current}. Downloading the new version…': 'Phiên bản {current}. Đang tải phiên bản mới…',
+  'Version {current} is the latest version.': 'Phiên bản {current} là bản mới nhất.',
+  'Version {version} is ready. Restart to update.': 'Phiên bản {version} đã sẵn sàng. Khởi động lại để cập nhật.',
+  'Version {current}. Update check failed: {error}': 'Phiên bản {current}. Kiểm tra cập nhật thất bại: {error}',
+  'Version {version} is ready.': 'Phiên bản {version} đã sẵn sàng.',
+  'Your collected rows could not be saved. Restart anyway?': 'Không lưu được các hàng đã thu thập. Vẫn khởi động lại?',
+  'A download or CapCut job is still running. Restarting now stops it. Restart anyway?':
+    'Một tác vụ tải xuống hoặc CapCut vẫn đang chạy. Khởi động lại bây giờ sẽ dừng nó. Vẫn khởi động lại?',
 };
 
 // Vietnamese → English, so text already on screen can be switched back.

@@ -1942,3 +1942,30 @@ webview#trimmer-webview {
   fill: #e53e3e;
   stroke: #e53e3e;
 }
+
+/* ========== APP UPDATES ========== */
+.settings-credit-section .settings-section {
+  margin-top: 24px;
+  text-align: left;
+}
+
+.update-banner {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  font-size: 13px;
+  color: #fff;
+  background-color: #2d3748;
+  border-left: 3px solid #007acc;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.update-banner[hidden] {
+  display: none;
+}
