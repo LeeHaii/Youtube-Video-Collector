@@ -534,7 +534,11 @@ ipcMain.handle('start-download', async (event, csvPath, outputPath, clipSleepMin
       const saved = JSON.parse(fs.readFileSync(companion, 'utf8'));
       const keys = Object.keys(policy);
       if (saved.schemaVersion !== 2 || keys.some((key) => saved.policy?.[key] !== policy[key])) {
-        throw new Error('Retry CSV quality settings differ. Select its original minimum and maximum quality; keep the .quality.json companion beside the CSV.');
+        const { minimum_edge: min, maximum_edge: max } = saved.policy || {};
+        const needed = min === 144 && max === 2160 ? 'tick "Highest available quality"'
+          : min ? `untick "Highest available quality" and select minimum ${min}p, maximum ${max ? max + 'p' : 'Best available'}`
+          : 'select its original minimum and maximum quality';
+        throw new Error(`Retry CSV quality settings differ: ${needed}. Keep the .quality.json companion beside the CSV.`);
       }
     }
 
@@ -763,7 +767,12 @@ ipcMain.handle('scan-capcut-projects', async (event, folderPath) => {
       if (stat.isDirectory()) {
         const draftJsonPath = path.join(itemPath, 'draft_content.json');
         if (fs.existsSync(draftJsonPath)) {
-          projects.push({ name: item, path: itemPath });
+          const coverPath = path.join(itemPath, 'draft_cover.jpg');
+          // ?t=mtime so the <img> refreshes when CapCut rewrites the cover
+          const cover = fs.existsSync(coverPath)
+            ? `${require('url').pathToFileURL(coverPath).href}?t=${fs.statSync(coverPath).mtimeMs}`
+            : null;
+          projects.push({ name: item, path: itemPath, cover });
         }
       }
     }

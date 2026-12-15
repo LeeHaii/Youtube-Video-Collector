@@ -30,7 +30,7 @@ if not getattr(sys, "frozen", False):
 from downloader_quality import (QualityPolicy, QualityUnavailable, VideoQualityState,
                                 PROTOCOL_VERSION, SUPPORTED_QUALITIES, candidates,
                                 format_selector, source_identity, numeric)
-from downloader_output import OutputTransaction, OutputConflict, RunLock, atomic_json, file_hash
+from downloader_output import OutputTransaction, OutputConflict, RunLock, atomic_json, file_hash, metadata_directory
 import downloader_control
 from downloader_control import OperationControl, DownloadCanceled
 from yt_dlp import YoutubeDL
@@ -839,7 +839,9 @@ class VideoDownloadSession:
 
     def discover(self, quality_policy):
         self.quality_policy = quality_policy
+        # yt-dlp compiles params['format'] once in __init__; process_ie_result only reads format_selector.
         self.ydl.params['format'] = DEFAULT_FORMAT
+        self.ydl.format_selector = self.ydl.build_format_selector(DEFAULT_FORMAT)
         self.ydl.params['format_sort'] = ['res', 'fps', '+hasaud']
         self.inventory_info = self.ydl.extract_info(self.url, download=False)
         self.extracted_at = time.monotonic()
@@ -848,8 +850,8 @@ class VideoDownloadSession:
                           require_audio=require_audio)
 
     def select(self, candidate, start):
-        self.ydl.params['format'] = format_selector(self.quality_policy, candidate['format_id'],
-                                                   require_audio='youtube.com/' in source_identity(self.url))
+        self.ydl.params['format'] = self.ydl.format_selector = format_selector(
+            self.quality_policy, candidate['format_id'], require_audio='youtube.com/' in source_identity(self.url))
         raw = copy.deepcopy(self.inventory_info)
         for key in ('requested_downloads', 'requested_formats', 'url', 'format_id', 'format'):
             raw.pop(key, None)
@@ -997,7 +999,11 @@ def download_clip(
                 validate_output(transaction.destination, encoding, existing['duration'], check_encoding_tools(ffmpeg_executable))
                 return result('OK', record={**existing, 'reused': True})
             ranked = []
-            for profile in profiles:
+            # A profile that failed discovery for this video is skipped for 5 minutes,
+            # unless every profile failed; then all are retried.
+            now = time.monotonic()
+            usable = [p for p in profiles if state.failed_profiles.get(p.name, 0) <= now] or list(profiles)
+            for profile in usable:
                 control.check()
                 session = session_cache.get(cache_key(profile))
                 try:
@@ -1024,6 +1030,7 @@ def download_clip(
                     session_cache.pop(cache_key(profile), None)
                     if category == ERROR_RATE_LIMIT:
                         return result(category, sanitize_diagnostic(error))
+                    state.failed_profiles[profile.name] = time.monotonic() + 300
             control.check()
             ranked.sort(key=lambda item: item[0], reverse=True)
             if not ranked:
@@ -1049,8 +1056,8 @@ def download_clip(
                     session = session_cache.get(cache_key(profile))
                     if session is None:
                         continue
-                    if attempts:
-                        delay = min(retry_delay(last_category, len(attempts)), max(0, control.deadline - time.monotonic()))
+                    if attempts and last_category != ERROR_QUALITY:  # a quality rejection won't change by waiting
+                        delay =min(retry_delay(last_category, len(attempts)), max(0, control.deadline - time.monotonic()))
                         if not interruptible_sleep(delay, stop_event, stop_flag_path, sleep_func):
                             raise DownloadCanceled('Canceled by user')
                     control.check()
@@ -1288,7 +1295,7 @@ def _process_clips(
     if summary.canceled:
         log_callback("⏹️ Processing canceled by user.\n")
     targets = {key: list(state.target) for key, state in quality_states.items() if state.target}
-    atomic_json(Path(output_base_dir) / f'run-{run_id}.quality.json',
+    atomic_json(metadata_directory(output_base_dir) / f'run-{run_id}.quality.json',
                 {'schemaVersion': PROTOCOL_VERSION, 'policy': policy.payload(), 'targets': targets,
                  'summary': summary.payload(), 'build': build_information()})
     log_error_summaries(summary, log_callback)
@@ -1330,7 +1337,7 @@ def process_clips(*args, **kwargs):
     with RunLock(output, run_id):
         pools = OrderedDict()
         try:
-            with open(output / f'run-{run_id}.jsonl', 'x', encoding='utf-8') as records:
+            with open(metadata_directory(output) / f'run-{run_id}.jsonl', 'x', encoding='utf-8') as records:
                 return _process_clips(*args, **kwargs, run_id=run_id, record_stream=records, session_pools=pools)
         finally:
             for sessions in pools.values():

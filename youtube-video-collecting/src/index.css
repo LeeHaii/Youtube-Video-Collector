@@ -312,6 +312,16 @@ body {
   height: 16px;
 }
 
+.project-cover {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 3px;
+  background-color: #e2e8f0; /* placeholder when no draft_cover.jpg */
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
 .project-item label {
   flex: 1;
   cursor: pointer;

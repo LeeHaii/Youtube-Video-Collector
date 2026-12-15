@@ -82,6 +82,11 @@ const I18N_VI = {
   'Minimum': 'Tối thiểu',
   'Maximum': 'Tối đa',
   'Best available (may exceed 4K)': 'Tốt nhất có thể (có thể vượt 4K)',
+  'Highest available quality': 'Chất lượng cao nhất có thể',
+  'Up to 4K (2160p). Turn off to choose a minimum and maximum.': 'Tối đa 4K (2160p). Tắt để tự chọn mức tối thiểu và tối đa.',
+  'Each video downloads at its best quality, from 144p up to 4K, so clips in one folder can have different sizes. All clips from the same video keep the same quality.':
+    'Mỗi video được tải ở chất lượng tốt nhất của nó, từ 144p đến 4K, nên các clip trong cùng thư mục có thể khác kích thước. Các clip của cùng một video luôn giữ cùng chất lượng.',
+  '🚀 Starting 5-Sec Download — highest available quality, up to 4K': '🚀 Bắt đầu 5-Sec Download — chất lượng cao nhất có thể, tối đa 4K',
   'Clips below the minimum fail instead of saving low quality; choose a lower minimum for low-resolution originals. Quality uses the shorter side, so 1080 × 1920 portrait video counts as 1080p.':
     'Clip thấp hơn mức tối thiểu sẽ báo lỗi thay vì lưu chất lượng thấp; hãy chọn mức tối thiểu thấp hơn cho video gốc độ phân giải thấp. Chất lượng tính theo cạnh ngắn hơn, nên video dọc 1080 × 1920 được tính là 1080p.',
   'Replace existing clips': 'Thay thế clip đã có',

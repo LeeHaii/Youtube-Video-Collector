@@ -20,7 +20,7 @@ test('resolution defaults and argument order preserve old callers and paths cont
   }
 });
 
-function mainHandlerHarness(verify = async () => ({ schemaVersion: 2 })) {
+function mainHandlerHarness(verify = async () => ({ schemaVersion: 2 }), files = {}) {
   let handler;
   const spawned = [], sent = [];
   const context = vm.createContext({
@@ -29,7 +29,7 @@ function mainHandlerHarness(verify = async () => ({ schemaVersion: 2 })) {
     downloadProcess: null, downloadStarting: false, latestDownloadRetryPolicy: null, downloadStopFlagPath: null,
     failedDownloadClips: [], latestDownloadSummary: null, currentInputCsvPath: '',
     console: { log() {}, error() {}, warn() {} },
-    fs: { existsSync: (name) => !name.endsWith('.quality.json'), unlinkSync() {} }, path, os, process: { env: {} },
+    fs: { existsSync: (name) => name in files || !name.endsWith('.quality.json'), readFileSync: (name) => files[name], unlinkSync() {} }, path, os, process: { env: {} },
     StringDecoder: require('node:string_decoder').StringDecoder,
     verifyDownloader: verify,
     getExecutablePath: () => 'E:\\tools folder\\5_sec_downloader.exe',
@@ -211,4 +211,38 @@ test('actual IPC decodes UTF-8 record fragments and never reports quality failur
   const completion = h.sent.find(([channel]) => channel === 'download-complete')[1];
   assert.equal(completion.success, false);
   assert.equal(completion.summary.qualityUnavailableCount, 1);
+});
+
+test('highest quality sends 144p to 4K, keeps range selects locked, and restores them when turned off', async () => {
+  const h = rendererHarness();
+  h.element('downloader-minimum').value = '720';
+  h.element('downloader-resolution').value = '1080';
+  h.element('downloader-highest').checked = true;
+  h.element('downloader-highest').listeners.change();
+  assert.equal(h.element('downloader-minimum').disabled, true);
+  assert.equal(h.element('downloader-resolution').disabled, true);
+  assert.match(h.element('downloader-quality-hint').textContent, /from 144p up to 4K/);
+  h.element('downloader-start-btn').listeners.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(h.calls[0].slice(6, 8), ['2160', '144']);
+  assert.equal(h.element('downloader-highest').disabled, true);
+  h.complete({ success: true });
+  assert.equal(h.element('downloader-highest').disabled, false);
+  assert.equal(h.element('downloader-resolution').disabled, true);  // completion must not unlock ignored selects
+  h.element('downloader-highest').checked = false;
+  h.element('downloader-highest').listeners.change();
+  assert.equal(h.element('downloader-resolution').disabled, false);
+  assert.match(h.element('downloader-quality-hint').textContent, /^Clips below the minimum/);
+  h.element('downloader-start-btn').listeners.click();
+  assert.deepEqual(h.calls[1].slice(6, 8), ['1080', '720']);
+});
+
+test('retry CSV mismatch names the settings to select', async () => {
+  const saved = (min, max) => ({ 'input.csv.quality.json': JSON.stringify({ schemaVersion: 2, policy: validateDownloadPolicy(max, min) }) });
+  const highest = await mainHandlerHarness(undefined, saved('144', '2160')).start({}, 'input.csv', 'output', 1, 2, 10, 15, '1080', '1080');
+  assert.match(highest.error, /tick "Highest available quality"/);
+  const range = await mainHandlerHarness(undefined, saved('720', 'auto')).start({}, 'input.csv', 'output', 1, 2, 10, 15, '2160', '144');
+  assert.match(range.error, /minimum 720p, maximum Best available/);
+  const same = mainHandlerHarness(undefined, saved('144', '2160'));
+  assert.equal((await same.start({}, 'input.csv', 'output', 1, 2, 10, 15, '2160', '144')).success, true);
 });

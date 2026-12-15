@@ -16,6 +16,10 @@ const rowSleepMaxInput = document.getElementById('row-sleep-max');
 const downloaderResolutionInput = document.getElementById('downloader-resolution');
 const downloaderMinimumInput = document.getElementById('downloader-minimum');
 const downloaderReplaceInput = document.getElementById('downloader-replace-existing');
+const downloaderHighestInput = document.getElementById('downloader-highest');
+const downloaderQualityHint = document.getElementById('downloader-quality-hint');
+const QUALITY_RANGE_HINT = 'Clips below the minimum fail instead of saving low quality; choose a lower minimum for low-resolution originals. Quality uses the shorter side, so 1080 × 1920 portrait video counts as 1080p.';
+const QUALITY_HIGHEST_HINT = 'Each video downloads at its best quality, from 144p up to 4K, so clips in one folder can have different sizes. All clips from the same video keep the same quality.';
 const downloaderLog = document.getElementById('downloader-log');
 const startBtn = document.getElementById('downloader-start-btn');
 const stopBtn = document.getElementById('downloader-stop-btn');
@@ -103,9 +107,7 @@ window.electronAPI.onDownloadClipResult?.((record) => {
 
 // Setup download complete listener
 window.electronAPI.onDownloadComplete?.((completion) => {
-  downloaderResolutionInput.disabled = false;
-  downloaderMinimumInput.disabled = false;
-  downloaderReplaceInput.disabled = false;
+  setQualityControlsLocked(false);
   console.log('✅ [Download Complete]:', completion);
   if (startBtn && stopBtn && downloaderLog) {
     const result = typeof completion === 'boolean' ? { success: completion } : (completion || {});
@@ -262,6 +264,21 @@ document.getElementById('output-browse-btn').addEventListener('click', async () 
   }
 });
 
+// Quality: "highest" disables the range selects (their values are kept for when it is turned off).
+function setQualityControlsLocked(locked) {
+  downloaderHighestInput.disabled = locked;
+  downloaderResolutionInput.disabled = locked || downloaderHighestInput.checked;
+  downloaderMinimumInput.disabled = locked || downloaderHighestInput.checked;
+  downloaderReplaceInput.disabled = locked;
+}
+
+function syncQualityMode() {
+  setQualityControlsLocked(false);
+  downloaderQualityHint.textContent = t(downloaderHighestInput.checked ? QUALITY_HIGHEST_HINT : QUALITY_RANGE_HINT);
+}
+downloaderHighestInput.addEventListener('change', syncQualityMode);
+syncQualityMode();  // the checkbox starts ticked in index.html
+
 // Start Download
 startBtn.addEventListener('click', () => {
   const csvPath = csvPathInput.value;
@@ -270,8 +287,10 @@ startBtn.addEventListener('click', () => {
   const clipSleepMax = parseFloat(clipSleepMaxInput.value) || 2;
   const rowSleepMin = parseFloat(rowSleepMinInput.value) || 10;
   const rowSleepMax = parseFloat(rowSleepMaxInput.value) || 15;
-  const resolution = downloaderResolutionInput.value;
-  const minimum = downloaderMinimumInput.value || '1080';
+  const highest = downloaderHighestInput.checked;
+  // Highest is capped at 4K: 8K re-encodes are slow, hit the per-clip deadline, and few editors open them.
+  const resolution = highest ? '2160' : downloaderResolutionInput.value;
+  const minimum = highest ? '144' : (downloaderMinimumInput.value || '1080');
   const replaceExisting = downloaderReplaceInput.checked;
   if (resolution !== 'auto' && Number(minimum) > Number(resolution)) {
     logDownloader('❌ Minimum quality cannot exceed maximum quality. Adjust the quality settings.');
@@ -298,7 +317,8 @@ startBtn.addEventListener('click', () => {
 
   lastDownloadRequest = { csvPath, outputPath };
   clearDownloaderLog();
-  logDownloader(t('🚀 Starting 5-Sec Download — strict quality: minimum {min}p, maximum {max}', { min: minimum, max: resolution === 'auto' ? t('best available') : `${resolution}p` }));
+  logDownloader(highest ? t('🚀 Starting 5-Sec Download — highest available quality, up to 4K')
+    : t('🚀 Starting 5-Sec Download — strict quality: minimum {min}p, maximum {max}', { min: minimum, max: resolution === 'auto' ? t('best available') : `${resolution}p` }));
   updateRetryButtons();
   downloadRun = { total: null, ok: 0, skipped: 0, failed: 0 };
   renderDownloadRun();
@@ -306,9 +326,7 @@ startBtn.addEventListener('click', () => {
   startBtn.disabled = true;
   stopBtn.disabled = false;
   stopBtn.textContent = t('Stop');
-  downloaderResolutionInput.disabled = true;
-  downloaderMinimumInput.disabled = true;
-  downloaderReplaceInput.disabled = true;
+  setQualityControlsLocked(true);
 
   // Call IPC to start download
   console.log('📤 Calling window.electronAPI.startDownload()');
@@ -320,9 +338,7 @@ startBtn.addEventListener('click', () => {
         setRunStatus(t('Failed to start'), 'err');
         startBtn.disabled = false;
         stopBtn.disabled = true;
-        downloaderResolutionInput.disabled = false;
-  downloaderMinimumInput.disabled = false;
-  downloaderReplaceInput.disabled = false;
+        setQualityControlsLocked(false);
       }
     })
     .catch((err) => {
@@ -331,9 +347,7 @@ startBtn.addEventListener('click', () => {
       setRunStatus(t('Failed to start'), 'err');
       startBtn.disabled = false;
       stopBtn.disabled = true;
-      downloaderResolutionInput.disabled = false;
-  downloaderMinimumInput.disabled = false;
-  downloaderReplaceInput.disabled = false;
+      setQualityControlsLocked(false);
     });
 });
 
@@ -456,6 +470,7 @@ document.getElementById('fb-link-downloader').addEventListener('click', (e) => {
 // ============================================================================
 
 let allCapcutProjects = {}; // {folderName: folderPath}
+let capcutCovers = {}; // {folderName: draft_cover.jpg file URL or null}
 let selectedProjects = {}; // {folderName: true/false}
 
 // Browse CapCut Folder
@@ -501,8 +516,10 @@ async function loadCapcutProjects(folderPath) {
     if (result.projects && result.projects.length > 0) {
       console.log(`📊 Found ${result.projects.length} project(s)`);
       allCapcutProjects = {};
+      capcutCovers = {};
       result.projects.forEach(project => {
         allCapcutProjects[project.name] = project.path;
+        capcutCovers[project.name] = project.cover;
       });
       logCapcut(t('✓ Found {n} project(s)', { n: result.projects.length }));
       renderCapcutProjects();
@@ -539,7 +556,15 @@ function renderCapcutProjects(filter = '') {
       label.htmlFor = `project-${projectName}`;
       label.textContent = projectName;
 
+      const cover = document.createElement('img');
+      cover.className = 'project-cover';
+      cover.alt = '';
+      cover.loading = 'lazy';
+      if (capcutCovers[projectName]) cover.src = capcutCovers[projectName];
+      cover.addEventListener('click', () => checkbox.click());
+
       projectDiv.appendChild(checkbox);
+      projectDiv.appendChild(cover);
       projectDiv.appendChild(label);
       capcutProjectsList.appendChild(projectDiv);
     }
