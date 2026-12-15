@@ -99,7 +99,7 @@
             <h3>Collected Rows:</h3>
             <div class="row-header-buttons">
               <button id="load-row-btn" class="small-btn" title="Load .rhymx or CSV file">📂 Load</button>
-              <button id="settings-btn" class="small-btn" title="Open settings">⚙️ Setting</button>
+              <button id="settings-btn" class="small-btn" title="Open settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Setting</button>
             </div>
           </div>
           <div id="rows-grid-container" class="rows-grid-container">
@@ -606,9 +606,9 @@
       </div>
 
       <div class="settings-tabs" role="tablist">
-        <button type="button" class="settings-tab active" role="tab" aria-selected="true" data-settings-tab="settings-youtube">▶️ YouTube</button>
-        <button type="button" class="settings-tab" role="tab" aria-selected="false" data-settings-tab="settings-features">⚙️ Features</button>
-        <button type="button" class="settings-tab" role="tab" aria-selected="false" data-settings-tab="settings-credit">❤️ Credit</button>
+        <button type="button" class="settings-tab active" role="tab" aria-selected="true" data-settings-tab="settings-youtube"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg>YouTube</button>
+        <button type="button" class="settings-tab" role="tab" aria-selected="false" data-settings-tab="settings-features"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Features</button>
+        <button type="button" class="settings-tab" role="tab" aria-selected="false" data-settings-tab="settings-credit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Credit</button>
       </div>
 
       <div class="settings-modal-body">
@@ -628,7 +628,7 @@
           <label class="settings-label" for="youtube-api-key-input">YouTube Filter &amp; API Key</label>
           <div class="settings-row">
             <input type="password" id="youtube-api-key-input" class="settings-input" placeholder="AIzaSy... (YouTube Data API v3 Key)" />
-            <button type="button" id="toggle-api-key-visibility-btn" class="settings-btn-inline">👁 Show</button>
+            <button type="button" id="toggle-api-key-visibility-btn" class="settings-btn-inline"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>Show</button>
             <button type="button" id="test-api-key-btn" class="settings-btn-inline">Test Key</button>
           </div>
           <p id="youtube-api-key-status" class="settings-hint">Enter your Google Cloud YouTube Data API v3 key to enable subscriber, upload date, and resolution filtering.</p>
@@ -640,6 +640,15 @@
         </div>
 
         <div id="settings-features" class="settings-tab-panel" role="tabpanel">
+        <!-- Language Setting (label stays bilingual so either reader can find it) -->
+        <div class="settings-section">
+          <label class="settings-label" for="language-select">Language / Ngôn ngữ</label>
+          <select id="language-select" class="settings-input">
+            <option value="en">English</option>
+            <option value="vi">Tiếng Việt</option>
+          </select>
+        </div>
+
         <!-- Autosave Interval Setting -->
         <div class="settings-section">
           <label class="settings-label">Auto-save Interval (minutes):</label>
@@ -674,7 +683,7 @@
         <div id="settings-credit" class="settings-tab-panel settings-credit-section" role="tabpanel">
           <div class="credit-content">
             <h3>Rhymx's Youtube Ultimate Tool</h3>
-            <p>Made with ❤️ by TranDucThang</p>
+            <p>Made with <svg class="icon icon-heart" viewBox="0 0 24 24" aria-label="love" role="img"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg> by TranDucThang</p>
             <a href="#" id="credit-facebook-link" class="credit-link">Follow on Facebook</a>
           </div>
         </div>
@@ -687,6 +696,7 @@
     </div>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="../extension/collector-link.js"></script>
   <script src="collector-session.js"></script>
   <script src="collector-navigation.js"></script>

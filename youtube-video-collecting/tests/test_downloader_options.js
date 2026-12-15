@@ -103,7 +103,7 @@ function rendererHarness(startResult = Promise.resolve({ success: true })) {
     return elements.get(id);
   };
   const context = vm.createContext({
-    document: { getElementById: element, querySelectorAll: () => [] },
+    document: { getElementById: element, querySelectorAll: () => [], addEventListener() {} },
     console: { log() {}, warn() {}, error() {} },
     window: { electronAPI: {
       onDownloadComplete(callback) { completion = callback; },
@@ -114,6 +114,7 @@ function rendererHarness(startResult = Promise.resolve({ success: true })) {
       stopDownload: async () => ({ success: true }),
     } },
   });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/i18n.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/tools-handler.js'), 'utf8'), context);
   element('csv-path').value = 'input.csv';
   element('output-path').value = 'output';

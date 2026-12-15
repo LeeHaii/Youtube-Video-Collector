@@ -1913,3 +1913,22 @@ webview#trimmer-webview {
 @media (prefers-reduced-motion: reduce) {
   .dl-progress > div { transition: none; }
 }
+
+/* Inline SVG icons (Lucide paths) */
+.icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 6px;
+  vertical-align: -0.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon.icon-heart {
+  margin: 0 2px;
+  fill: #e53e3e;
+  stroke: #e53e3e;
+}

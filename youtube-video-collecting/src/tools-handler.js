@@ -46,7 +46,7 @@ function renderDownloadRun() {
   const percent = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   runProgressBar.style.width = `${percent}%`;
   runProgressEl.ariaValueNow = String(percent);
-  runProgressText.textContent = total ? `${done} of ${total} clips` : (done ? `${done} clips` : 'Waiting for the downloader…');
+  runProgressText.textContent = total ? t('{done} of {total} clips', { done, total }) : (done ? t('{done} clips', { done }) : t('Waiting for the downloader…'));
   document.getElementById('downloader-stat-ok').textContent = ok;
   document.getElementById('downloader-stat-skipped').textContent = skipped;
   document.getElementById('downloader-stat-failed').textContent = failed;
@@ -96,8 +96,8 @@ window.electronAPI.onDownloadClipResult?.((record) => {
   renderDownloadRun();
   const dimensions = record.outputDimensions;
   const detail = record.status === 'OK' && dimensions
-    ? `${dimensions[0]}×${dimensions[1]} at ${record.encoding.fps} fps${record.reused ? ' (verified existing clip)' : ''}`
-    : `${record.status}: ${record.message || 'Requested quality could not be delivered'}`;
+    ? t('{size} at {fps} fps', { size: `${dimensions[0]}×${dimensions[1]}`, fps: record.encoding.fps }) + (record.reused ? t(' (verified existing clip)') : '')
+    : `${record.status}: ${record.message || t('Requested quality could not be delivered')}`;
   logDownloader(`Clip ${record.row}.${record.pair}.${record.clip}: ${detail}`);
 });
 
@@ -112,25 +112,25 @@ window.electronAPI.onDownloadComplete?.((completion) => {
     const summary = result.summary || {};
     const timestamp = new Date().toLocaleTimeString();
     if (result.protocolFailure) {
-      downloaderLog.textContent += `[${timestamp}] ❌ Download result could not be verified. Do not treat this run as complete; keep the output run report for diagnosis.\n`;
-      setRunStatus('Not verified', 'err');
+      downloaderLog.textContent += `[${timestamp}] ${t('❌ Download result could not be verified. Do not treat this run as complete; keep the output run report for diagnosis.')}\n`;
+      setRunStatus(t('Not verified'), 'err');
     } else if (result.success) {
-      downloaderLog.textContent += `[${timestamp}] ✅ Download completed: ${summary.succeeded} clip(s) met the requested quality.\n`;
-      setRunStatus('Completed', 'ok');
+      downloaderLog.textContent += `[${timestamp}] ${t('✅ Download completed: {n} clip(s) met the requested quality.', { n: summary.succeeded })}\n`;
+      setRunStatus(t('Completed'), 'ok');
     } else if (result.partial) {
-      downloaderLog.textContent += `[${timestamp}] ⚠️ ${summary.succeeded ?? 0} met quality; ${summary.qualityUnavailableCount ?? 0} quality unavailable; ${summary.failedCount ?? 'some'} total failed. Use “Extract Failed Clips” and keep its quality settings file.\n`;
-      setRunStatus('Finished with failures', 'err');
+      downloaderLog.textContent += `[${timestamp}] ${t('⚠️ {ok} met quality; {unavailable} quality unavailable; {failed} total failed. Use “Extract Failed Clips” and keep its quality settings file.', { ok: summary.succeeded ?? 0, unavailable: summary.qualityUnavailableCount ?? 0, failed: summary.failedCount ?? '?' })}\n`;
+      setRunStatus(t('Finished with failures'), 'err');
     } else if (result.canceled) {
-      downloaderLog.textContent += `[${timestamp}] ⏹️ Download stopped by user.\n`;
-      setRunStatus('Stopped');
+      downloaderLog.textContent += `[${timestamp}] ${t('⏹️ Download stopped by user.')}\n`;
+      setRunStatus(t('Stopped'));
     } else {
-      const exitDetail = Number.isInteger(result.code) ? ` (exit code ${result.code})` : '';
-      downloaderLog.textContent += `[${timestamp}] ❌ Downloader failed${exitDetail}.\n`;
-      setRunStatus('Failed', 'err');
+      const exitDetail = Number.isInteger(result.code) ? t(' (exit code {code})', { code: result.code }) : '';
+      downloaderLog.textContent += `[${timestamp}] ${t('❌ Downloader failed{detail}.', { detail: exitDetail })}\n`;
+      setRunStatus(t('Failed'), 'err');
     }
     startBtn.disabled = false;
     stopBtn.disabled = true;
-    stopBtn.textContent = 'Stop';
+    stopBtn.textContent = t('Stop');
   }
 });
 
@@ -146,30 +146,30 @@ function updateRetryButtons(summary = null) {
   const ageRestricted = summary?.ageRestrictionCount || 0;
   // A stopped run (e.g. after a bot block) is resumable even when nothing failed yet.
   const canRetry = Boolean(summary) && (failed > 0 || summary.canceled);
-  setRetryButton(retryFailedBtn, 'Retry Failed Clips', canRetry, canRetry
+  setRetryButton(retryFailedBtn, t('Retry Failed Clips'), canRetry, t(canRetry
     ? 'Run the same CSV into the same output folder again. Finished clips are checked and skipped; failed and missing clips download under their original names (e.g. 5.1.2).'
-    : 'Available after a run that had failed clips or was stopped. It reruns the same CSV into the same folder, downloading only what is missing, under the original names.');
-  setRetryButton(extractRateLimitBtn, `Extract Failed Clips${failed ? ` (${failed})` : ''}`, failed > 0, failed > 0
+    : 'Available after a run that had failed clips or was stopped. It reruns the same CSV into the same folder, downloading only what is missing, under the original names.'));
+  setRetryButton(extractRateLimitBtn, `${t('Extract Failed Clips')}${failed ? ` (${failed})` : ''}`, failed > 0, t(failed > 0
     ? 'Save a CSV listing every failed clip with its original name (e.g. 5.1.2) and error.'
-    : 'Available after a run with failed clips. Saves a CSV listing each failed clip with its original name and error.');
-  setRetryButton(extractAgeRestrictionBtn, `Extract Age Restriction Errors${ageRestricted ? ` (${ageRestricted})` : ''}`, ageRestricted > 0, ageRestricted > 0
+    : 'Available after a run with failed clips. Saves a CSV listing each failed clip with its original name and error.'));
+  setRetryButton(extractAgeRestrictionBtn, `${t('Extract Age Restriction Errors')}${ageRestricted ? ` (${ageRestricted})` : ''}`, ageRestricted > 0, t(ageRestricted > 0
     ? 'Save a CSV listing only the age-restricted clips, with their original names.'
-    : 'Available after a run where some clips failed because the video is age-restricted.');
+    : 'Available after a run where some clips failed because the video is age-restricted.'));
 
   failuresBox.hidden = !canRetry;
   if (!canRetry) return;
   document.getElementById('downloader-failures-title').textContent = failed > 0
-    ? `${failed} clip${failed === 1 ? '' : 's'} failed`
-    : 'Run stopped before finishing';
+    ? (appLanguage === 'en' ? `${failed} clip${failed === 1 ? '' : 's'} failed` : t('{n} clip(s) failed', { n: failed }))
+    : t('Run stopped before finishing');
   const reasons = [
     [summary.rateLimitCount, 'rate limited'], [ageRestricted, 'age-restricted'],
     [summary.qualityUnavailableCount, 'quality unavailable'], [summary.forbiddenCount, 'forbidden'],
     [summary.unavailableCount, 'video unavailable'], [summary.authenticationCount, 'sign-in required'],
     [summary.validationFailedCount, 'failed validation'], [summary.outputConflictCount, 'output conflict'],
     [summary.formatCount, 'format error'], [summary.otherErrorCount, 'other error'],
-  ].filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+  ].filter(([count]) => count > 0).map(([count, label]) => `${count} ${t(label)}`);
   document.getElementById('downloader-failures-detail').textContent =
-    `${reasons.length ? `${reasons.join(', ')}. ` : ''}Retry reruns the same CSV and skips finished clips, or export the failed clips to a new CSV.`;
+    `${reasons.length ? `${reasons.join(', ')}. ` : ''}${t('Retry reruns the same CSV and skips finished clips, or export the failed clips to a new CSV.')}`;
 }
 updateRetryButtons();
 
@@ -231,17 +231,17 @@ document.getElementById('csv-browse-btn').addEventListener('click', async () => 
   console.log('🔵 CSV Browse button clicked');
   try {
     const result = await window.electronAPI.openFileDialog({
-      filters: [{ name: 'CSV Files', extensions: ['csv'] }],
+      filters: [{ name: t('CSV Files'), extensions: ['csv'] }],
     });
     console.log('✅ openFileDialog returned:', result);
     if (result.filePath) {
       csvPathInput.value = result.filePath;
       console.log('📝 CSV path set:', result.filePath);
-      logDownloader(`✓ CSV selected: ${result.filePath}`);
+      logDownloader(t('✓ CSV selected: {path}', { path: result.filePath }));
     }
   } catch (err) {
     console.error('❌ openFileDialog error:', err);
-    logDownloader(`❌ Error selecting file: ${err.message}`);
+    logDownloader(t('❌ Error selecting file: {error}', { error: err.message }));
   }
 });
 
@@ -254,11 +254,11 @@ document.getElementById('output-browse-btn').addEventListener('click', async () 
     if (result.folderPath) {
       outputPathInput.value = result.folderPath;
       console.log('📝 Output path set:', result.folderPath);
-      logDownloader(`✓ Output folder selected: ${result.folderPath}`);
+      logDownloader(t('✓ Output folder selected: {path}', { path: result.folderPath }));
     }
   } catch (err) {
     console.error('❌ openFolderDialog error:', err);
-    logDownloader(`❌ Error selecting folder: ${err.message}`);
+    logDownloader(t('❌ Error selecting folder: {error}', { error: err.message }));
   }
 });
 
@@ -298,14 +298,14 @@ startBtn.addEventListener('click', () => {
 
   lastDownloadRequest = { csvPath, outputPath };
   clearDownloaderLog();
-  logDownloader(`🚀 Starting 5-Sec Download — strict quality: minimum ${minimum}p, maximum ${resolution === 'auto' ? 'best available' : `${resolution}p`}`);
+  logDownloader(t('🚀 Starting 5-Sec Download — strict quality: minimum {min}p, maximum {max}', { min: minimum, max: resolution === 'auto' ? t('best available') : `${resolution}p` }));
   updateRetryButtons();
   downloadRun = { total: null, ok: 0, skipped: 0, failed: 0 };
   renderDownloadRun();
-  setRunStatus('Running', 'running');
+  setRunStatus(t('Running'), 'running');
   startBtn.disabled = true;
   stopBtn.disabled = false;
-  stopBtn.textContent = 'Stop';
+  stopBtn.textContent = t('Stop');
   downloaderResolutionInput.disabled = true;
   downloaderMinimumInput.disabled = true;
   downloaderReplaceInput.disabled = true;
@@ -317,7 +317,7 @@ startBtn.addEventListener('click', () => {
       console.log('✅ startDownload IPC returned:', result);
       if (!result.success) {
         logDownloader(`❌ ${result.error}`);
-        setRunStatus('Failed to start', 'err');
+        setRunStatus(t('Failed to start'), 'err');
         startBtn.disabled = false;
         stopBtn.disabled = true;
         downloaderResolutionInput.disabled = false;
@@ -327,8 +327,8 @@ startBtn.addEventListener('click', () => {
     })
     .catch((err) => {
       console.error('❌ startDownload IPC error:', err);
-      logDownloader(`❌ Download failed: ${err.message}`);
-      setRunStatus('Failed to start', 'err');
+      logDownloader(t('❌ Download failed: {error}', { error: err.message }));
+      setRunStatus(t('Failed to start'), 'err');
       startBtn.disabled = false;
       stopBtn.disabled = true;
       downloaderResolutionInput.disabled = false;
@@ -343,22 +343,22 @@ stopBtn.addEventListener('click', () => {
   logDownloader('⏹️ Stop requested; waiting for the current clip to finish safely...');
   startBtn.disabled = true;
   stopBtn.disabled = true;
-  stopBtn.textContent = 'Stopping...';
-  setRunStatus('Stopping…', 'running');
+  stopBtn.textContent = t('Stopping...');
+  setRunStatus(t('Stopping…'), 'running');
   window.electronAPI.stopDownload()
     .then((result) => {
       console.log('✅ stopDownload IPC returned:', result);
       if (!result.success) {
         logDownloader(`❌ ${result.error}`);
         startBtn.disabled = false;
-        stopBtn.textContent = 'Stop';
+        stopBtn.textContent = t('Stop');
       }
     })
     .catch((err) => {
       console.error('❌ stopDownload IPC error:', err);
-      logDownloader(`❌ Error stopping: ${err.message}`);
+      logDownloader(t('❌ Error stopping: {error}', { error: err.message }));
       startBtn.disabled = false;
-      stopBtn.textContent = 'Stop';
+      stopBtn.textContent = t('Stop');
     });
 });
 
@@ -379,7 +379,7 @@ document.getElementById('open-output-btn').addEventListener('click', () => {
     })
     .catch((err) => {
       console.error('❌ openFolder IPC error:', err);
-      logDownloader(`❌ Error opening folder: ${err.message}`);
+      logDownloader(t('❌ Error opening folder: {error}', { error: err.message }));
     });
 });
 
@@ -400,14 +400,14 @@ extractRateLimitBtn.addEventListener('click', () => {
     .then((result) => {
       console.log('✅ extractRateLimitErrors IPC returned:', result);
       if (result.success) {
-        logDownloader(`✅ Failed clips saved to: ${result.filePath}`);
+        logDownloader(t('✅ Failed clips saved to: {path}', { path: result.filePath }));
       } else {
-        logDownloader(`❌ Error: ${result.error}`);
+        logDownloader(t('❌ Error: {error}', { error: result.error }));
       }
     })
     .catch((err) => {
       console.error('❌ extractRateLimitErrors IPC error:', err);
-      logDownloader(`❌ Failed to extract errors: ${err.message}`);
+      logDownloader(t('❌ Failed to extract errors: {error}', { error: err.message }));
     });
 });
 
@@ -420,14 +420,14 @@ extractAgeRestrictionBtn.addEventListener('click', () => {
     .then((result) => {
       console.log('✅ extractAgeRestrictionErrors IPC returned:', result);
       if (result.success) {
-        logDownloader(`✅ Age restriction errors saved to: ${result.filePath}`);
+        logDownloader(t('✅ Age restriction errors saved to: {path}', { path: result.filePath }));
       } else {
-        logDownloader(`❌ Error: ${result.error}`);
+        logDownloader(t('❌ Error: {error}', { error: result.error }));
       }
     })
     .catch((err) => {
       console.error('❌ extractAgeRestrictionErrors IPC error:', err);
-      logDownloader(`❌ Failed to extract errors: ${err.message}`);
+      logDownloader(t('❌ Failed to extract errors: {error}', { error: err.message }));
     });
 });
 
@@ -467,12 +467,12 @@ document.getElementById('capcut-browse-btn').addEventListener('click', async () 
     if (result.folderPath) {
       capcutFolderInput.value = result.folderPath;
       console.log('📝 CapCut path set:', result.folderPath);
-      logCapcut(`✓ CapCut folder selected: ${result.folderPath}`);
+      logCapcut(t('✓ CapCut folder selected: {path}', { path: result.folderPath }));
       await loadCapcutProjects(result.folderPath);
     }
   } catch (err) {
     console.error('❌ openFolderDialog error:', err);
-    logCapcut(`❌ Error selecting folder: ${err.message}`);
+    logCapcut(t('❌ Error selecting folder: {error}', { error: err.message }));
   }
 });
 
@@ -504,16 +504,16 @@ async function loadCapcutProjects(folderPath) {
       result.projects.forEach(project => {
         allCapcutProjects[project.name] = project.path;
       });
-      logCapcut(`✓ Found ${result.projects.length} project(s)`);
+      logCapcut(t('✓ Found {n} project(s)', { n: result.projects.length }));
       renderCapcutProjects();
     } else {
       console.warn('⚠️ No projects found');
-      logCapcut('⚠️ No CapCut projects found in this folder');
+      logCapcut(t('⚠️ No CapCut projects found in this folder'));
       capcutProjectsList.innerHTML = '';
     }
   } catch (err) {
     console.error('❌ scanCapcutProjects error:', err);
-    logCapcut(`❌ Error scanning projects: ${err.message}`);
+    logCapcut(t('❌ Error scanning projects: {error}', { error: err.message }));
   }
 }
 
@@ -562,11 +562,11 @@ capcutProcessBtn.addEventListener('click', async () => {
 
   if (selectedNames.length === 0) {
     console.warn('❌ No projects selected');
-    logCapcut('❌ Please select at least one project');
+    logCapcut(t('❌ Please select at least one project'));
     return;
   }
 
-  logCapcut(`🚀 Processing ${selectedNames.length} project(s)...`);
+  logCapcut(t('🚀 Processing {n} project(s)...', { n: selectedNames.length }));
   capcutProcessBtn.disabled = true;
 
   const cacheBust = capcutCacheBustCheckbox.checked;
@@ -581,18 +581,18 @@ capcutProcessBtn.addEventListener('click', async () => {
     console.log('✅ processCapcutProjects IPC returned:', result);
 
     if (result.success) {
-      logCapcut(`✅ Successfully processed ${result.processedCount} project(s)`);
+      logCapcut(t('✅ Successfully processed {n} project(s)', { n: result.processedCount }));
       if (result.failed && result.failed.length > 0) {
         logCapcut('⚠️ Failed projects:');
         result.failed.forEach(f => logCapcut(`  - ${f}`));
       }
     } else {
       console.error('❌ Processing failed:', result.error);
-      logCapcut(`❌ Error: ${result.error}`);
+      logCapcut(t('❌ Error: {error}', { error: result.error }));
     }
   } catch (err) {
     console.error('❌ processCapcutProjects IPC error:', err);
-    logCapcut(`❌ Processing failed: ${err.message}`);
+    logCapcut(t('❌ Processing failed: {error}', { error: err.message }));
   }
 
   capcutProcessBtn.disabled = false;
@@ -658,12 +658,12 @@ document.getElementById('effect-title-browse-btn').addEventListener('click', asy
     if (result.folderPath) {
       effectTitleFolderInput.value = result.folderPath;
       console.log('📝 Effect & Title path set:', result.folderPath);
-      logEffectTitle(`✓ CapCut folder selected: ${result.folderPath}`);
+      logEffectTitle(t('✓ CapCut folder selected: {path}', { path: result.folderPath }));
       await loadEffectTitleProjects(result.folderPath);
     }
   } catch (err) {
     console.error('❌ openFolderDialog error:', err);
-    logEffectTitle(`❌ Error selecting folder: ${err.message}`);
+    logEffectTitle(t('❌ Error selecting folder: {error}', { error: err.message }));
   }
 });
 
@@ -695,16 +695,16 @@ async function loadEffectTitleProjects(folderPath) {
       result.projects.forEach(project => {
         allEffectTitleProjects[project.name] = project.path;
       });
-      logEffectTitle(`✓ Found ${result.projects.length} project(s)`);
+      logEffectTitle(t('✓ Found {n} project(s)', { n: result.projects.length }));
       renderEffectTitleProjects();
     } else {
       console.warn('⚠️ No projects found');
-      logEffectTitle('⚠️ No CapCut projects found in this folder');
+      logEffectTitle(t('⚠️ No CapCut projects found in this folder'));
       effectTitleProjectsList.innerHTML = '';
     }
   } catch (err) {
     console.error('❌ scanCapcutProjects error:', err);
-    logEffectTitle(`❌ Error scanning projects: ${err.message}`);
+    logEffectTitle(t('❌ Error scanning projects: {error}', { error: err.message }));
   }
 }
 
@@ -799,7 +799,7 @@ effectTitleTextInput.addEventListener('input', () => {
     effectTitleExtractedOutput.textContent = extractedLines.join('\n');
     console.log(`✅ Extracted ${extractedLines.length} line(s)`);
   } else {
-    effectTitleExtractedOutput.textContent = '(No lines match the criteria)';
+    effectTitleExtractedOutput.textContent = t('(No lines match the criteria)');
   }
 });
 
@@ -820,7 +820,7 @@ effectTitleProcessBtn.addEventListener('click', async () => {
 
   if (selectedNames.length === 0) {
     console.warn('❌ No projects selected');
-    logEffectTitle('❌ Please select at least one project');
+    logEffectTitle(t('❌ Please select at least one project'));
     return;
   }
 
@@ -830,7 +830,7 @@ effectTitleProcessBtn.addEventListener('click', async () => {
     return;
   }
 
-  logEffectTitle(`🚀 Processing ${selectedNames.length} project(s)...`);
+  logEffectTitle(t('🚀 Processing {n} project(s)...', { n: selectedNames.length }));
   effectTitleProcessBtn.disabled = true;
 
   const projectPaths = selectedNames.map(name => allEffectTitleProjects[name]);
@@ -847,25 +847,25 @@ effectTitleProcessBtn.addEventListener('click', async () => {
   console.log('   Skip Intro (final value):', skipIntro);
   console.log('   Project paths:', projectPaths);
   
-  logEffectTitle(`📝 Skip Intro enabled: ${skipIntro}`);
+  logEffectTitle(t('📝 Skip Intro enabled: {value}', { value: skipIntro }));
 
   try {
     const result = await window.electronAPI.processEffectTitle(projectPaths, addEffect, addTitle, titleText, logMarkersTime, skipIntro);
     console.log('✅ processEffectTitle IPC returned:', result);
 
     if (result.success) {
-      logEffectTitle(`✅ Successfully processed ${result.processedCount} project(s)`);
+      logEffectTitle(t('✅ Successfully processed {n} project(s)', { n: result.processedCount }));
       if (result.failed && result.failed.length > 0) {
         logEffectTitle('⚠️ Failed projects:');
         result.failed.forEach(f => logEffectTitle(`  - ${f}`));
       }
     } else {
       console.error('❌ Processing failed:', result.error);
-      logEffectTitle(`❌ Error: ${result.error}`);
+      logEffectTitle(t('❌ Error: {error}', { error: result.error }));
     }
   } catch (err) {
     console.error('❌ processEffectTitle IPC error:', err);
-    logEffectTitle(`❌ Processing failed: ${err.message}`);
+    logEffectTitle(t('❌ Processing failed: {error}', { error: err.message }));
   }
 
   effectTitleProcessBtn.disabled = false;

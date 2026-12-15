@@ -6,13 +6,13 @@
   const controls = [...document.querySelectorAll('[data-ublock-viewer]')];
 
   function render(state) {
-    status.textContent = state.busy ? (state.message || 'Working on uBlock Origin…')
-      : state.starting ? `uBlock Origin ${state.version} is starting (loading filter lists)…`
-      : state.error ? `uBlock Origin unavailable: ${state.error}`
-      : state.installed ? `uBlock Origin ${state.version} loaded. Use its controls to manage blocking for YouTube.`
-      : 'uBlock Origin is not installed.';
+    status.textContent = state.busy ? t(state.message || 'Working on uBlock Origin…')
+      : state.starting ? t('uBlock Origin {version} is starting (loading filter lists)…', { version: state.version })
+      : state.error ? t('uBlock Origin unavailable: {error}', { error: state.error })
+      : state.installed ? t('uBlock Origin {version} loaded. Use its controls to manage blocking for YouTube.', { version: state.version })
+      : t('uBlock Origin is not installed.');
     install.disabled = state.busy || state.installed;
-    install.textContent = state.installed ? 'Installed' : 'Install uBlock Origin';
+    install.textContent = t(state.installed ? 'Installed' : 'Install uBlock Origin');
     dashboard.disabled = !state.installed || state.busy;
     if (reset) {
       reset.disabled = state.busy || (!state.installed && !state.error);
@@ -37,8 +37,7 @@
   });
   if (reset) {
     reset.addEventListener('click', async () => {
-      if (!confirm('Reset restarts the app and rebuilds uBlock\'s cache (your whitelist and custom filters are kept). ' +
-        'Unsaved collected rows will be lost. Continue?')) return;
+      if (!confirm(t('Reset restarts the app and rebuilds uBlock\'s cache (your whitelist and custom filters are kept). Unsaved collected rows will be lost. Continue?'))) return;
       render({ busy: true, message: 'Restarting to reset uBlock storage…' });
       try { render(await window.electronAPI.resetUBlock()); }
       catch (error) { render({ error: error.message }); }

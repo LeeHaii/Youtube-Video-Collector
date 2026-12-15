@@ -72,7 +72,8 @@ function collectorSessionSnapshot() {
 const externalNavigator = CollectorNavigation.createNavigator({
   webview: youtubeWebview,
   status(message, error) {
-    collectorLinkStatus.textContent = message;
+    const opening = /^Opening video at (\d+)s$/.exec(message);
+    collectorLinkStatus.textContent = opening ? t('Opening video at {s}s', { s: opening[1] }) : t(message);
     collectorLinkStatus.hidden = !message;
     collectorLinkStatus.dataset.error = String(error);
     if (error) {
@@ -106,6 +107,7 @@ const settingsModal = document.querySelector('#settings-modal');
 const settingsCloseBtn = document.querySelector('#settings-close-btn');
 const settingsSaveBtn = document.querySelector('#settings-save-btn');
 const settingsCancelBtn = document.querySelector('#settings-cancel-btn');
+const languageSelect = document.querySelector('#language-select');
 const autosaveIntervalInput = document.querySelector('#autosave-interval-input');
 const markingMethodToggle = document.querySelector('#marking-method-toggle');
 const youtubeApiKeyInput = document.querySelector('#youtube-api-key-input');
@@ -154,11 +156,14 @@ settingsSaveBtn.addEventListener('click', saveSettings);
 settingsCancelBtn.addEventListener('click', closeSettings);
 
 // YouTube Filter Settings Listeners
+// Lucide eye / eye-off icons (ISC license)
+const EYE_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143M2 2l20 20"/></svg>';
 if (toggleApiKeyVisibilityBtn && youtubeApiKeyInput) {
   toggleApiKeyVisibilityBtn.addEventListener('click', () => {
     const isPass = youtubeApiKeyInput.type === 'password';
     youtubeApiKeyInput.type = isPass ? 'text' : 'password';
-    toggleApiKeyVisibilityBtn.textContent = isPass ? '🔒 Hide' : '👁 Show';
+    toggleApiKeyVisibilityBtn.innerHTML = isPass ? EYE_OFF_ICON + t('Hide') : EYE_ICON + t('Show');
   });
 }
 
@@ -167,25 +172,25 @@ if (testApiKeyBtn && youtubeApiKeyInput) {
     const key = youtubeApiKeyInput.value.trim();
     if (!key) {
       if (youtubeApiKeyStatus) {
-        youtubeApiKeyStatus.textContent = '⚠️ Please enter an API key to test.';
+        youtubeApiKeyStatus.textContent = t('⚠️ Please enter an API key to test.');
         youtubeApiKeyStatus.style.color = '#e11d48';
       }
       return;
     }
     testApiKeyBtn.disabled = true;
     if (youtubeApiKeyStatus) {
-      youtubeApiKeyStatus.textContent = '⏳ Testing API key with YouTube Data API v3...';
+      youtubeApiKeyStatus.textContent = t('⏳ Testing API key with YouTube Data API v3...');
       youtubeApiKeyStatus.style.color = '#2563eb';
     }
     try {
       const res = await window.electronAPI?.testLytKey?.(key);
       if (res && res.ok && res.valid) {
         if (youtubeApiKeyStatus) {
-          youtubeApiKeyStatus.textContent = '✅ API key is valid and working! (used 1 quota unit)';
+          youtubeApiKeyStatus.textContent = t('✅ API key is valid and working! (used 1 quota unit)');
           youtubeApiKeyStatus.style.color = '#16a34a';
         }
       } else {
-        const msg = (res && res.message) || (res && res.error) || 'Invalid key or quota exceeded.';
+        const msg = (res && res.message) || (res && res.error) || t('Invalid key or quota exceeded.');
         if (youtubeApiKeyStatus) {
           youtubeApiKeyStatus.textContent = '❌ ' + msg;
           youtubeApiKeyStatus.style.color = '#e11d48';
@@ -194,7 +199,7 @@ if (testApiKeyBtn && youtubeApiKeyInput) {
       loadFilterQuotaDisplay();
     } catch (err) {
       if (youtubeApiKeyStatus) {
-        youtubeApiKeyStatus.textContent = '❌ Test error: ' + err.message;
+        youtubeApiKeyStatus.textContent = t('❌ Test error: {error}', { error: err.message });
         youtubeApiKeyStatus.style.color = '#e11d48';
       }
     } finally {
@@ -207,7 +212,7 @@ if (clearFilterCacheBtn) {
   clearFilterCacheBtn.addEventListener('click', async () => {
     try {
       const res = await window.electronAPI?.clearLytCache?.();
-      showNotification(`🧹 Cleared filter cache (${res?.removed || 0} entries)`);
+      showNotification(t('🧹 Cleared filter cache ({n} entries)', { n: res?.removed || 0 }));
     } catch (err) {
       console.warn('Clear cache error:', err);
     }
@@ -532,7 +537,7 @@ function showNotification(text) {
     border: 2px solid #4fc3f7;
     font-weight: bold;
   `;
-  notification.textContent = `✓ Marker: ${text}`;
+  notification.textContent = t('✓ Marker: {text}', { text });
 
   document.body.appendChild(notification);
 
@@ -642,7 +647,7 @@ function undoMarker() {
 // Clear current row
 function clearCurrentRow() {
   if (currentRow.length === 0) {
-    alert('Current row is already empty');
+    alert(t('Current row is already empty'));
     return;
   }
   
@@ -658,12 +663,12 @@ function clearCurrentRow() {
 // Take URL + Markers
 function takeUrlAndMarkers() {
   if (!currentUrl.includes('youtube.com') && !currentUrl.includes('youtu.be')) {
-    alert('Please navigate to a YouTube video first');
+    alert(t('Please navigate to a YouTube video first'));
     return;
   }
 
   if (markers.length === 0) {
-    alert('Please add at least one marker');
+    alert(t('Please add at least one marker'));
     return;
   }
 
@@ -686,7 +691,7 @@ function takeUrlAndMarkers() {
 // Next Row
 function nextRow() {
   if (currentRow.length === 0) {
-    alert('No data to add to next row');
+    alert(t('No data to add to next row'));
     return;
   }
 
@@ -788,7 +793,7 @@ function editExistingRow(rowIndex) {
   // Scroll to the control panel
   document.querySelector('.control-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   
-  showNotification(`📝 Editing row ${rowIndex + 1}. Add new URLs and timestamps, then save.`);
+  showNotification(t('📝 Editing row {n}. Add new URLs and timestamps, then save.', { n: rowIndex + 1 }));
 }
 
 // Parse time string (mm.ss or hh.mm.ss) to seconds
@@ -807,14 +812,14 @@ function parseTimeToSeconds(timeStr) {
 // Save Row Changes - Save the modified markers back to the loaded row or save entire row
 function saveRowChanges() {
   if (loadedRowIndex === -1) {
-    alert('No row is loaded for editing');
+    alert(t('No row is loaded for editing'));
     return;
   }
 
   // Case 1: Editing a single URL in an existing row
   if (loadedUrlIndex !== -1) {
     if (markers.length === 0) {
-      alert('Please add at least one marker before saving');
+      alert(t('Please add at least one marker before saving'));
       return;
     }
 
@@ -831,7 +836,7 @@ function saveRowChanges() {
   // Case 2: Editing entire row (appending new URLs)
   else {
     if (currentRow.length === 0) {
-      alert('Row is empty. Please add at least one URL and marker');
+      alert(t('Row is empty. Please add at least one URL and marker'));
       return;
     }
 
@@ -861,7 +866,7 @@ function saveRowChanges() {
   // Hide the save button
   saveRowBtn.style.display = 'none';
 
-  showNotification('✅ Changes saved successfully!');
+  showNotification(t('✅ Changes saved successfully!'));
 }
 
 // Delete URL from a row with confirmation
@@ -870,7 +875,7 @@ function deleteUrlFromRow(rowIndex, urlIndex) {
   const url = row[urlIndex];
   
   // Ask for confirmation
-  const confirmed = confirm(`Delete this URL and its timestamps?\n\n${url}`);
+  const confirmed = confirm(t('Delete this URL and its timestamps?\n\n{url}', { url }));
   
   if (!confirmed) {
     console.log(`Deletion cancelled for URL: ${url}`);
@@ -882,7 +887,7 @@ function deleteUrlFromRow(rowIndex, urlIndex) {
   
   // If row is now empty, optionally remove the entire row
   if (row.length === 0) {
-    const rowConfirmed = confirm('This URL pair was the last in the row. Delete the entire row?');
+    const rowConfirmed = confirm(t('This URL pair was the last in the row. Delete the entire row?'));
     if (rowConfirmed) {
       rows.splice(rowIndex, 1);
       console.log(`✅ Row ${rowIndex + 1} deleted`);
@@ -897,13 +902,13 @@ function deleteUrlFromRow(rowIndex, urlIndex) {
   }
 
   updateRowsTable();
-  showNotification('✅ URL deleted successfully!');
+  showNotification(t('✅ URL deleted successfully!'));
 }
 
 // Update current row display
 function updateCurrentRowDisplay() {
   if (currentRow.length === 0) {
-    currentRowDisplay.innerHTML = '<span style="color: #999;">Empty</span>';
+    currentRowDisplay.innerHTML = `<span style="color: #999;">${t('Empty')}</span>`;
     currentRowTimestampCount.textContent = '0';
     return;
   }
@@ -912,7 +917,7 @@ function updateCurrentRowDisplay() {
     const label = idx % 2 === 0 ? 'URL' : 'Timestamps';
     const isUrl = label === 'URL';
     const displayText = isUrl ? (item.length > 40 ? item.substring(0, 40) + '...' : item) : item;
-    return `<div class="row-item"><strong>${label}:</strong> ${displayText}</div>`;
+    return `<div class="row-item"><strong>${t(label)}:</strong> ${displayText}</div>`;
   });
 
   currentRowDisplay.innerHTML = items.join('');
@@ -937,12 +942,12 @@ function updateRowsTable() {
     header.scope = 'col';
     headerRow.appendChild(header);
   };
-  addHeader('Row', 'row-num');
+  addHeader(t('Row'), 'row-num');
   for (let index = 0; index < videoColumnCount; index++) {
     addHeader(`Video ${index + 1}`, 'video-column');
-    addHeader(`Timestamps ${index + 1}`, 'timestamp-column');
+    addHeader(t('Timestamps {n}', { n: index + 1 }), 'timestamp-column');
   }
-  addHeader('TS Count', 'row-timestamp-count');
+  addHeader(t('TS Count'), 'row-timestamp-count');
   rows.forEach((row, rowIndex) => {
     const tr = document.createElement('tr');
     
@@ -952,7 +957,7 @@ function updateRowsTable() {
     const rowBtn = document.createElement('button');
     rowBtn.className = 'row-num-button';
     rowBtn.textContent = `${rowIndex + 1}`;
-    rowBtn.title = 'Click to edit this row';
+    rowBtn.title = t('Click to edit this row');
     rowBtn.addEventListener('click', () => editExistingRow(rowIndex));
     numCell.appendChild(rowBtn);
     tr.appendChild(numCell);
@@ -980,8 +985,8 @@ function updateRowsTable() {
       const urlButton = document.createElement('button');
       urlButton.className = 'url-cell-button';
       urlButton.type = 'button';
-      urlButton.title = `Click to load: ${url}`;
-      urlButton.setAttribute('aria-label', `Load video: ${url}`);
+      urlButton.title = t('Click to load: {url}', { url });
+      urlButton.setAttribute('aria-label', t('Load video: {url}', { url }));
       const videoId = CollectorSession.videoKey(url);
       if (videoId) {
         urlButton.classList.add('video-thumbnail-button');
@@ -1010,7 +1015,7 @@ function updateRowsTable() {
       const deleteBtn = document.createElement('button');
       deleteBtn.className = 'delete-url-btn';
       deleteBtn.textContent = '✕';
-      deleteBtn.title = 'Delete this URL';
+      deleteBtn.title = t('Delete this URL');
       deleteBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         deleteUrlFromRow(rowIndex, i);
@@ -1048,7 +1053,7 @@ async function exportCSV() {
   }
 
   if (rows.length === 0) {
-    alert('No data to export');
+    alert(t('No data to export'));
     return;
   }
 
@@ -1056,7 +1061,7 @@ async function exportCSV() {
     const result = await window.electronAPI.exportCSV(rows);
 
     if (result.success) {
-      alert(`CSV exported successfully to:\n${result.filePath}`);
+      alert(t('CSV exported successfully to:\n{path}', { path: result.filePath }));
       // Reset everything
       rows = [];
       currentRow = [];
@@ -1069,10 +1074,10 @@ async function exportCSV() {
       updateRowsTable();
       rowCountSpan.textContent = '0';
     } else {
-      alert(`Export failed: ${result.error}`);
+      alert(t('Export failed: {error}', { error: result.error }));
     }
   } catch (err) {
-    alert(`Error: ${err.message}`);
+    alert(t('Error: {error}', { error: err.message }));
   }
 }
 
@@ -1093,7 +1098,7 @@ async function loadRowData() {
     
     if (!loadResult.success) {
       console.error('❌ Load failed:', loadResult.error);
-      alert(`Failed to load file: ${loadResult.error}`);
+      alert(t('Failed to load file: {error}', { error: loadResult.error }));
       return;
     }
 
@@ -1132,10 +1137,10 @@ async function loadRowData() {
     updateCurrentRowDisplay();
     updateRowsTable();
     console.log(`✅ Loaded ${rows.length} rows`);
-    alert(`Successfully loaded ${rows.length} rows!`);
+    alert(t('Successfully loaded {n} rows!', { n: rows.length }));
   } catch (err) {
     console.error('❌ Load error:', err);
-    alert(`Error loading file: ${err.message}`);
+    alert(t('Error loading file: {error}', { error: err.message }));
   }
 }
 
@@ -1163,7 +1168,7 @@ async function loadFilterQuotaDisplay(preloadedQuota) {
   try {
     const q = preloadedQuota || (await window.electronAPI?.getLytQuota?.())?.quota;
     if (q) {
-      filterQuotaStatus.textContent = `Today: ${q.units || 0} / 10,000 units`;
+      filterQuotaStatus.textContent = t('Today: {n} / 10,000 units', { n: q.units || 0 });
     }
   } catch (e) {
     // ignore
@@ -1174,6 +1179,7 @@ function openSettings() {
   console.log('⚙️ Opening settings modal');
   autosaveIntervalInput.value = autosaveInterval;
   markingMethodToggle.checked = offsetMarkingEnabled;
+  languageSelect.value = appLanguage;
   loadFilterSettings();
   settingsModal.classList.add('active');
 }
@@ -1194,7 +1200,7 @@ function saveSettings() {
   const newOffsetEnabled = markingMethodToggle.checked;
 
   if (isNaN(newInterval) || newInterval < 1 || newInterval > 60) {
-    alert('❌ Please enter a valid autosave interval between 1 and 60 minutes');
+    alert(t('❌ Please enter a valid autosave interval between 1 and 60 minutes'));
     return;
   }
 
@@ -1224,7 +1230,14 @@ function saveSettings() {
     window.electronAPI?.saveLytSettings?.({ apiKey: newApiKey }).catch((e) => console.warn(e));
   }
 
-  showNotification(`⚙️ Settings saved! Autosave: ${autosaveInterval}m | Offset marking: ${offsetMarkingEnabled ? 'ON' : 'OFF'}`);
+  if (languageSelect.value !== appLanguage) {
+    setAppLanguage(languageSelect.value);
+    // Re-render the parts built from runtime data so their labels switch too.
+    updateCurrentRowDisplay();
+    updateRowsTable();
+  }
+
+  showNotification(t('⚙️ Settings saved! Autosave: {m}m | Offset marking: {offset}', { m: autosaveInterval, offset: t(offsetMarkingEnabled ? 'ON' : 'OFF') }));
   
   closeSettings();
 }
@@ -1295,7 +1308,7 @@ function updateNavigationButtonStates() {
 // Back button
 ytBackBtn.addEventListener('click', () => {
   if (markers.length > 0) {
-    const confirmed = confirm(`⚠️ You have ${markers.length} marker(s) selected.\n\nGoing back will lose these markers if you don't save first.\n\nContinue anyway?`);
+    const confirmed = confirm(t('⚠️ You have {n} marker(s) selected.\n\nGoing back will lose these markers if you don\'t save first.\n\nContinue anyway?', { n: markers.length }));
     if (!confirmed) {
       return;
     }
@@ -1311,7 +1324,7 @@ ytBackBtn.addEventListener('click', () => {
 // Forward button
 ytForwardBtn.addEventListener('click', () => {
   if (markers.length > 0) {
-    const confirmed = confirm(`⚠️ You have ${markers.length} marker(s) selected.\n\nGoing forward will lose these markers if you don't save first.\n\nContinue anyway?`);
+    const confirmed = confirm(t('⚠️ You have {n} marker(s) selected.\n\nGoing forward will lose these markers if you don\'t save first.\n\nContinue anyway?', { n: markers.length }));
     if (!confirmed) {
       return;
     }
@@ -1327,7 +1340,7 @@ ytForwardBtn.addEventListener('click', () => {
 // Refresh button
 ytRefreshBtn.addEventListener('click', () => {
   if (markers.length > 0) {
-    const confirmed = confirm(`⚠️ You have ${markers.length} marker(s) selected.\n\nRefreshing the page will lose these markers if you don't save first.\n\nContinue anyway?`);
+    const confirmed = confirm(t('⚠️ You have {n} marker(s) selected.\n\nRefreshing the page will lose these markers if you don\'t save first.\n\nContinue anyway?', { n: markers.length }));
     if (!confirmed) {
       return;
     }
@@ -1386,7 +1399,7 @@ window.electronAPI.onCollectorOpen?.((request) => {
     } catch (error) {
       collectorLinkStatus.hidden = false;
       collectorLinkStatus.dataset.error = 'true';
-      collectorLinkStatus.textContent = error.message;
+      collectorLinkStatus.textContent = t(error.message);
       window.electronAPI.collectorOpenResult(request.requestId, { status: 'error', message: error.message });
     }
   });
@@ -1437,7 +1450,7 @@ function initTrimmer() {
     if (!normalizedUrl) return;
     currentTrimmerUrl = normalizedUrl;
     trimmerUrlInput.value = normalizedUrl;
-    appendTrimmerLog(`🔗 [WEBVIEW] URL updated: ${normalizedUrl}`);
+    appendTrimmerLog(t('🔗 [WEBVIEW] URL updated: {url}', { url: normalizedUrl }));
   }
 
   async function refreshTrimmerUrlFromWebview() {
@@ -1521,7 +1534,7 @@ function initTrimmer() {
   // Browse output folder
   trimmerOutputBrowseBtn.addEventListener('click', async () => {
     console.log('🟢🟢🟢 BROWSE BUTTON CLICKED 🟢🟢🟢');
-    appendTrimmerLog('📂 [BROWSE] Button clicked - attempting to open folder dialog');
+    appendTrimmerLog(t('📂 [BROWSE] Button clicked - attempting to open folder dialog'));
     
     try {
       console.log('🔵 Checking if window.electronAPI exists:', !!window.electronAPI);
@@ -1529,62 +1542,62 @@ function initTrimmer() {
       
       if (!window.electronAPI) {
         console.error('❌ ERROR: window.electronAPI does not exist');
-        appendTrimmerLog('❌ [ERROR] window.electronAPI not available');
+        appendTrimmerLog(t('❌ [ERROR] window.electronAPI not available'));
         return;
       }
       
       if (!window.electronAPI.openFolderDialog) {
         console.error('❌ ERROR: window.electronAPI.openFolderDialog does not exist');
-        appendTrimmerLog('❌ [ERROR] openFolderDialog not available');
+        appendTrimmerLog(t('❌ [ERROR] openFolderDialog not available'));
         return;
       }
       
       console.log('✅ API available, calling openFolderDialog...');
-      appendTrimmerLog('⏳ [BROWSE] Waiting for folder dialog...');
+      appendTrimmerLog(t('⏳ [BROWSE] Waiting for folder dialog...'));
       
       const result = await window.electronAPI.openFolderDialog();
       console.log('✅✅✅ Browse dialog result:', result);
-      appendTrimmerLog(`✅ [BROWSE] Dialog returned: ${JSON.stringify(result)}`);
+      appendTrimmerLog(t('✅ [BROWSE] Dialog returned: {result}', { result: JSON.stringify(result) }));
       
       if (result && result.folderPath) {
         trimmerOutputPath.value = result.folderPath;
         console.log('✅ Output path set to:', result.folderPath);
-        appendTrimmerLog(`✅ [BROWSE] Output folder set: ${result.folderPath}`);
+        appendTrimmerLog(t('✅ [BROWSE] Output folder set: {path}', { path: result.folderPath }));
       } else {
         console.log('⚠️ No folder selected or invalid result');
-        appendTrimmerLog('⚠️ [BROWSE] No folder selected');
+        appendTrimmerLog(t('⚠️ [BROWSE] No folder selected'));
       }
     } catch (err) {
       console.error('❌ [ERROR] Browse error:', err);
       console.error('Error stack:', err.stack);
-      appendTrimmerLog(`❌ [ERROR] ${err.message}`);
+      appendTrimmerLog(t('❌ [ERROR] {error}', { error: err.message }));
     }
   });
 
   // URL OK button - Load video preview
   trimmerUrlOkBtn.addEventListener('click', () => {
     console.log('🟣🟣🟣 URL OK BUTTON CLICKED 🟣🟣🟣');
-    appendTrimmerLog('🎬 [URL OK] Button clicked');
+    appendTrimmerLog(t('🎬 [URL OK] Button clicked'));
     
     try {
       const url = trimmerUrlInput.value.trim();
       console.log('📝 URL input value:', url);
-      appendTrimmerLog(`📝 [URL OK] Input URL: ${url}`);
+      appendTrimmerLog(t('📝 [URL OK] Input URL: {url}', { url }));
       
       if (!url) {
         console.log('❌ URL is empty');
-        appendTrimmerLog('❌ [URL OK] URL input is empty');
+        appendTrimmerLog(t('❌ [URL OK] URL input is empty'));
         return;
       }
 
       console.log('🔍 Extracting video ID from URL...');
       const videoId = extractYouTubeVideoId(url);
       console.log('🔍 Extracted video ID:', videoId);
-      appendTrimmerLog(`🔍 [URL OK] Extracted video ID: ${videoId}`);
+      appendTrimmerLog(t('🔍 [URL OK] Extracted video ID: {id}', { id: videoId }));
       
       if (!videoId) {
         console.log('❌ Could not extract video ID');
-        appendTrimmerLog('❌ [URL OK] Invalid YouTube URL format');
+        appendTrimmerLog(t('❌ [URL OK] Invalid YouTube URL format'));
         return;
       }
 
@@ -1593,15 +1606,15 @@ function initTrimmer() {
       // Navigate webview to YouTube video
       const youtubeUrl = `https://www.youtube.com/watch?v=${videoId}`;
       console.log('🔵 Navigating webview to:', youtubeUrl);
-      appendTrimmerLog(`🎥 [URL OK] Loading video in webview: ${youtubeUrl}`);
+      appendTrimmerLog(t('🎥 [URL OK] Loading video in webview: {url}', { url: youtubeUrl }));
       
       trimmerWebview.src = youtubeUrl;
       
       console.log('✅ Webview navigation initiated');
-      appendTrimmerLog(`✅ [URL OK] Video player loaded`);
+      appendTrimmerLog(t('✅ [URL OK] Video player loaded'));
     } catch (err) {
       console.error('❌ [ERROR] URL OK error:', err);
-      appendTrimmerLog(`❌ [ERROR] ${err.message}`);
+      appendTrimmerLog(t('❌ [ERROR] {error}', { error: err.message }));
     }
   });
 
@@ -1684,17 +1697,17 @@ function initTrimmer() {
   // Download trimmed video
   trimmerDownloadBtn.addEventListener('click', async () => {
     console.log('🟠🟠🟠 DOWNLOAD BUTTON CLICKED 🟠🟠🟠');
-    appendTrimmerLog('⬇️ [DOWNLOAD] Button clicked');
+    appendTrimmerLog(t('⬇️ [DOWNLOAD] Button clicked'));
     
     if (!currentTrimmerUrl) {
       console.log('❌ No URL loaded');
-      appendTrimmerLog('❌ [DOWNLOAD] No video URL loaded - click OK button first');
+      appendTrimmerLog(t('❌ [DOWNLOAD] No video URL loaded - click OK button first'));
       return;
     }
 
     if (!trimmerOutputPath.value) {
       console.log('❌ No output path selected');
-      appendTrimmerLog('❌ [DOWNLOAD] No output folder selected - use Browse button');
+      appendTrimmerLog(t('❌ [DOWNLOAD] No output folder selected - use Browse button'));
       return;
     }
 
@@ -1703,7 +1716,7 @@ function initTrimmer() {
 
     if (startSeconds >= endSeconds) {
       console.log('❌ Start time >= end time');
-      appendTrimmerLog('❌ [DOWNLOAD] Start time must be before end time');
+      appendTrimmerLog(t('❌ [DOWNLOAD] Start time must be before end time'));
       return;
     }
 
@@ -1724,7 +1737,7 @@ function initTrimmer() {
     try {
       trimmerDownloadBtn.disabled = true;
       console.log(`🚀 Starting trim: ${startDisplay} → ${endDisplay}`);
-      appendTrimmerLog(`🚀 [DOWNLOAD] Starting trim: ${startDisplay} → ${endDisplay}`);
+      appendTrimmerLog(t('🚀 [DOWNLOAD] Starting trim: {start} → {end}', { start: startDisplay, end: endDisplay }));
 
       let cookieHeader = '';
       try {
@@ -1734,14 +1747,14 @@ function initTrimmer() {
             currentTrimmerUrl || trimmerUrlInput.value.trim()
           );
           if (cookieHeader) {
-            appendTrimmerLog(`🔐 [COOKIE] Loaded cookies from current session`);
+            appendTrimmerLog(t('🔐 [COOKIE] Loaded cookies from current session'));
           } else {
-            appendTrimmerLog('⚠️ [COOKIE] No cookies were returned from the webview session');
+            appendTrimmerLog(t('⚠️ [COOKIE] No cookies were returned from the webview session'));
           }
         }
       } catch (cookieErr) {
         console.warn('⚠️ Failed to fetch webview cookies:', cookieErr);
-        appendTrimmerLog('⚠️ [COOKIE] Could not retrieve cookies from the webview');
+        appendTrimmerLog(t('⚠️ [COOKIE] Could not retrieve cookies from the webview'));
       }
 
       const result = await window.electronAPI.trimYouTubeVideo(
@@ -1754,15 +1767,15 @@ function initTrimmer() {
 
       if (result.success) {
         console.log('✅ Trim successful:', result.filePath);
-        appendTrimmerLog(`✅ [DOWNLOAD] Success! Video saved: ${result.filePath}`);
+        appendTrimmerLog(t('✅ [DOWNLOAD] Success! Video saved: {path}', { path: result.filePath }));
       } else {
         console.log('❌ Trim failed:', result.error);
-        appendTrimmerLog(`❌ [DOWNLOAD] Error: ${result.error}`);
+        appendTrimmerLog(t('❌ [DOWNLOAD] Error: {error}', { error: result.error }));
       }
     } catch (err) {
       console.error('❌ [ERROR] Download error:', err);
       console.error('Error stack:', err.stack);
-      appendTrimmerLog(`❌ [ERROR] ${err.message}`);
+      appendTrimmerLog(t('❌ [ERROR] {error}', { error: err.message }));
     } finally {
       trimmerDownloadBtn.disabled = false;
     }
@@ -1781,7 +1794,7 @@ function initTrimmer() {
   
   console.log('✅ TRIMMER: All event listeners attached successfully');
   console.log('✅ TRIMMER INITIALIZATION COMPLETE');
-  appendTrimmerLog('✅ YouTube Trimmer initialized and ready!');
+  appendTrimmerLog(t('✅ YouTube Trimmer initialized and ready!'));
 }
 
 // Call initTrimmer immediately when DOM is ready
@@ -1829,11 +1842,11 @@ renderBrowseBtn.addEventListener('click', async () => {
     if (result && result.folderPath) {
       renderProjectsPath.value = result.folderPath;
       await loadRenderProjects(result.folderPath);
-      appendRenderLog(`📂 Folder selected: ${result.folderPath}`);
+      appendRenderLog(t('📂 Folder selected: {path}', { path: result.folderPath }));
     }
   } catch (err) {
     console.error('❌ Browse error:', err);
-    appendRenderLog(`❌ Error: ${err.message}`);
+    appendRenderLog(t('❌ Error: {error}', { error: err.message }));
   }
 });
 
@@ -1844,13 +1857,13 @@ async function loadRenderProjects(folderPath) {
     if (result.success) {
       renderProjects = result.projects;
       updateRenderProjectsList();
-      appendRenderLog(`✅ Found ${result.projects.length} projects`);
+      appendRenderLog(t('✅ Found {n} projects', { n: result.projects.length }));
     } else {
-      appendRenderLog(`❌ Error: ${result.error}`);
+      appendRenderLog(t('❌ Error: {error}', { error: result.error }));
     }
   } catch (err) {
     console.error('❌ Error scanning projects:', err);
-    appendRenderLog(`❌ Error: ${err.message}`);
+    appendRenderLog(t('❌ Error: {error}', { error: err.message }));
   }
 }
 
@@ -1886,7 +1899,7 @@ renderStartBtn.addEventListener('click', async () => {
     .map(cb => cb.dataset.path);
 
   if (selectedProjects.length === 0) {
-    appendRenderLog('❌ Please select at least one project');
+    appendRenderLog(t('❌ Please select at least one project'));
     return;
   }
 
@@ -1907,18 +1920,18 @@ renderStartBtn.addEventListener('click', async () => {
 
   try {
     renderStartBtn.disabled = true;
-    appendRenderLog(`🚀 Starting render for ${selectedProjects.length} projects...`);
+    appendRenderLog(t('🚀 Starting render for {n} projects...', { n: selectedProjects.length }));
     
     const result = await window.electronAPI.startCapcutAutoRender(selectedProjects, delays);
     
     if (result.success) {
-      appendRenderLog(`✅ Rendering completed successfully!`);
+      appendRenderLog(t('✅ Rendering completed successfully!'));
     } else {
-      appendRenderLog(`❌ Error: ${result.error}`);
+      appendRenderLog(t('❌ Error: {error}', { error: result.error }));
     }
   } catch (err) {
     console.error('❌ Render error:', err);
-    appendRenderLog(`❌ Error: ${err.message}`);
+    appendRenderLog(t('❌ Error: {error}', { error: err.message }));
   } finally {
     renderStartBtn.disabled = false;
   }
