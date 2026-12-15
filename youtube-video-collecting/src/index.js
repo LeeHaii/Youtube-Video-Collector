@@ -767,7 +767,12 @@ ipcMain.handle('scan-capcut-projects', async (event, folderPath) => {
       if (stat.isDirectory()) {
         const draftJsonPath = path.join(itemPath, 'draft_content.json');
         if (fs.existsSync(draftJsonPath)) {
-          projects.push({ name: item, path: itemPath });
+          const coverPath = path.join(itemPath, 'draft_cover.jpg');
+          // ?t=mtime so the <img> refreshes when CapCut rewrites the cover
+          const cover = fs.existsSync(coverPath)
+            ? `${require('url').pathToFileURL(coverPath).href}?t=${fs.statSync(coverPath).mtimeMs}`
+            : null;
+          projects.push({ name: item, path: itemPath, cover });
         }
       }
     }

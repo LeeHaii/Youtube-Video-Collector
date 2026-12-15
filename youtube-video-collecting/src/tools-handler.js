@@ -272,10 +272,12 @@ function setQualityControlsLocked(locked) {
   downloaderReplaceInput.disabled = locked;
 }
 
-downloaderHighestInput.addEventListener('change', () => {
+function syncQualityMode() {
   setQualityControlsLocked(false);
   downloaderQualityHint.textContent = t(downloaderHighestInput.checked ? QUALITY_HIGHEST_HINT : QUALITY_RANGE_HINT);
-});
+}
+downloaderHighestInput.addEventListener('change', syncQualityMode);
+syncQualityMode();  // the checkbox starts ticked in index.html
 
 // Start Download
 startBtn.addEventListener('click', () => {
@@ -468,6 +470,7 @@ document.getElementById('fb-link-downloader').addEventListener('click', (e) => {
 // ============================================================================
 
 let allCapcutProjects = {}; // {folderName: folderPath}
+let capcutCovers = {}; // {folderName: draft_cover.jpg file URL or null}
 let selectedProjects = {}; // {folderName: true/false}
 
 // Browse CapCut Folder
@@ -513,8 +516,10 @@ async function loadCapcutProjects(folderPath) {
     if (result.projects && result.projects.length > 0) {
       console.log(`📊 Found ${result.projects.length} project(s)`);
       allCapcutProjects = {};
+      capcutCovers = {};
       result.projects.forEach(project => {
         allCapcutProjects[project.name] = project.path;
+        capcutCovers[project.name] = project.cover;
       });
       logCapcut(t('✓ Found {n} project(s)', { n: result.projects.length }));
       renderCapcutProjects();
@@ -551,7 +556,15 @@ function renderCapcutProjects(filter = '') {
       label.htmlFor = `project-${projectName}`;
       label.textContent = projectName;
 
+      const cover = document.createElement('img');
+      cover.className = 'project-cover';
+      cover.alt = '';
+      cover.loading = 'lazy';
+      if (capcutCovers[projectName]) cover.src = capcutCovers[projectName];
+      cover.addEventListener('click', () => checkbox.click());
+
       projectDiv.appendChild(checkbox);
+      projectDiv.appendChild(cover);
       projectDiv.appendChild(label);
       capcutProjectsList.appendChild(projectDiv);
     }
